@@ -208,6 +208,6 @@ function progressPage(){
     '<p>حرق الراحة <b>'+fmt(p.bmr)+'</b></p><p>الاحتياج المعتاد <b>'+fmt(p.tdee)+'</b></p><p>هدف الأكل <b>'+fmt(p.calories)+'</b></p>'+
     '<p>البروتين المقترح <b>'+fmt(p.protein)+' جم</b></p></div>','disclosure')+'</section>';
 }
-ensureCategories();ensureHabitGoals();ensureStreakPolicy();ensureEngagement();
+ensureNutrition(state);ensureCategories();ensureHabitGoals();ensureStreakPolicy();ensureEngagement();
 if(ready())save();
 render();

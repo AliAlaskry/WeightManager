@@ -9,7 +9,7 @@ const ctx = vm.createContext({
   FormData: class {constructor(data){this.data=data} [Symbol.iterator](){return Object.entries(this.data)[Symbol.iterator]()} get(k){return this.data[k]}},
   setTimeout() {}, clearTimeout() {}, Date, structuredClone, alert: m => {throw Error(m)}, confirm: () => true
 });
-for (const file of ['foods.js', 'domain.js', 'ui.js', 'metrics.js', 'interaction.js', 'energy-view.js',
+for (const file of ['foods.js','nutrition-review.js', 'domain.js', 'ui.js', 'metrics.js', 'interaction.js', 'energy-view.js',
   'library.js','portions.js','goal-streak.js','goals.js','streaks.js','engagement.js','weekly.js','bulk.js','reminders.js','validation.js','dashboard.js']) {
   vm.runInContext(fs.readFileSync('android/app/src/main/assets/' + file, 'utf8'), ctx, {filename: file});
   if (file === 'domain.js') ctx.WM = ctx.window.WM;
@@ -21,6 +21,11 @@ assert.match(elements['#nav'].innerHTML, /onclick="go\('today'\)"/);
 vm.runInContext("go('progress')", ctx);
 assert.match(elements['#app'].innerHTML, /تفاصيل الحساب/);
 assert.equal(vm.runInContext('state.foods.length', ctx), 131);
+assert.equal(vm.runInContext("state.foods.find(f=>f.id==='e0').cal",ctx),254);
+assert.equal(vm.runInContext("state.foods.find(f=>f.id==='e33').p",ctx),26.15);
+assert.match(vm.runInContext("nutritionBasis(state.foods.find(f=>f.id==='e0'))",ctx),/2006/);
+assert.equal(vm.runInContext("(()=>{const s={foods:[{...originalNutrition.get('e0'),cal:300}],days:{}};ensureNutrition(s);return s.foods[0].cal})()",ctx),300);
+assert.equal(vm.runInContext("(()=>{const s={foods:[{...originalNutrition.get('e0')}],days:{a:{meals:[{items:[{id:'e0',g:100}]}]}}};ensureNutrition(s);return s.days.a.meals[0].items[0].snapshot.cal===260&&s.foods[0].cal===254})()",ctx),true);
 assert.equal(vm.runInContext('WM.plan(state.settings).bmr', ctx), 2022.5);
 assert.equal(vm.runInContext("movementValues(4.5,'distance','normal',105).minutes",ctx),60);
 assert.equal(vm.runInContext("movementValues(60,'time','normal',105).distance",ctx),4.5);

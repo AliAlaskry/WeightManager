@@ -90,12 +90,12 @@ function filterFood(q,library=false){
   const el=document.querySelector(library?'#editResults':'#results');if(!el)return;
   if(library){el.innerHTML=libraryResults(q);syncLibraryControls();return}
   el.innerHTML=state.foods.map((f,i)=>[f,i]).filter(([f])=>f.name.includes(q.trim())).map(([f,i])=>
-    '<div class="listRow"><div><b>'+esc(f.name)+'</b><small>'+fmt(f.cal)+' سعرة · '+esc(f.p)+' جم بروتين / 100 جم</small></div>'+
+    '<div class="listRow"><div><b>'+esc(f.name)+'</b><small>'+fmt(f.cal)+' سعرة · '+esc(f.p)+' جم بروتين / 100 جم</small><small>'+esc(nutritionBasis(f))+'</small></div>'+
     (library?menuButton([['تعديل','editFoodPage',[i]],['حذف','deleteFood',[i],true]],'إجراءات الصنف'):
       btn('اختيار','pickFood('+i+')'))+'</div>').join('')||'<p class="muted">لا توجد نتائج.</p>';
 }
 function foodPage(){
-  app.innerHTML='<div class="pageTitle"><h1>مكتبة الأطعمة</h1></div><div class="card"><input class="librarySearch" aria-label="بحث" placeholder="ابحث عن صنف..." oninput="filterFood(this.value,true)">'+
+  app.innerHTML='<div class="pageTitle"><h1>مكتبة الأطعمة</h1></div><div class="card"><p class="muted">القيم لكل 100 جم من الجزء المأكول. الوصفات والزيوت وأحجام الحصص قد تغيّر الحساب. راجع مرجع الصنف أو عدّل قيمه حسب ملصق العبوة.</p><input class="librarySearch" aria-label="بحث" placeholder="ابحث عن صنف..." oninput="filterFood(this.value,true)">'+
     '<div class="actions" id="libraryActions"></div><div id="editResults"></div></div>'+
     '<div class="floatingAction">'+btn('+ إضافة صنف','editFoodPage(-1)','primary')+btn('+ قسم','editCategory(-1)')+'</div>';
   filterFood('',true);
@@ -117,8 +117,8 @@ function receiveBackup(raw){
   try{
     let x=JSON.parse(raw);
     if(!x.settings||!Array.isArray(x.foods)||!x.days||typeof x.days!=='object'||!x.foods.every(f=>typeof f.id==='string'&&typeof f.name==='string'&&Number.isFinite(f.cal)&&Number.isFinite(f.p))||!Object.values(x.days).every(d=>Array.isArray(d.meals)&&d.meals.every(m=>Array.isArray(m.items))&&Array.isArray(d.activities)))throw Error();
-    x=WM.migrate(x);if(!confirm('استبدال البيانات الحالية بالنسخة المستوردة؟'))return;
+  x=WM.migrate(x);if(!confirm('استبدال البيانات الحالية بالنسخة المستوردة؟'))return;
     if(!x.settings.weight)x.settings.weight=x.settings.start;
-    state=x;ensureCategories();ensureHabitGoals();ensureStreakPolicy();ensureEngagement();if(save())go(ready()?'today':'settings');
+    state=x;ensureNutrition(state);ensureCategories();ensureHabitGoals();ensureStreakPolicy();ensureEngagement();if(save())go(ready()?'today':'settings');
   }catch(e){notice('ملف النسخة غير صالح')}
 }
