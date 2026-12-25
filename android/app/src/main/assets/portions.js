@@ -1,61 +1,54 @@
 // Household portions are estimates in edible grams. Each food can override them.
 const gramUnit={id:'grams',label:'جرام',grams:1,step:10};
-const portionTemplates={
-  bread:[['loaf','رغيف متوسط',80],['half','نصف رغيف',40],['quarter','ربع رغيف',20],['small','رغيف صغير',60],['large','رغيف كبير',100]],
-  toast:[['slice','شريحة',25]],
-  cooked:[['spoon','ملعقة كبيرة',15],['cup','كوب',160],['plate','طبق',200]],
-  beans:[['spoon','ملعقة كبيرة',18],['cup','كوب',180],['plate','طبق',220]],
-  egg:[['piece','بيضة',50]],
-  meat:[['piece','قطعة متوسطة',100],['small','قطعة صغيرة',60],['large','قطعة كبيرة',150]],
-  veg:[['spoon','ملعقة كبيرة',15],['cup','كوب',150],['plate','طبق',200]],
-  milk:[['cup','كوب',240],['half','نصف كوب',120],['ml','ملليلتر',1.03,10]],
-  yogurt:[['cup','كوب',105]],
-  cheese:[['piece','قطعة',30],['spoon','ملعقة كبيرة',15]],
-  fruit:[['piece','حبة متوسطة',150],['half','نصف حبة',75],['small','حبة صغيرة',100],['large','حبة كبيرة',200]],
-  oil:[['tsp','ملعقة صغيرة',4.5],['tbsp','ملعقة كبيرة',13.5]],
-  sugar:[['tsp','ملعقة صغيرة',4],['tbsp','ملعقة كبيرة',12]],
-  honey:[['tsp','ملعقة صغيرة',7],['tbsp','ملعقة كبيرة',21]],
-  sweet:[['piece','قطعة',40],['spoon','ملعقة كبيرة',15]],
-  mixed:[['spoon','ملعقة كبيرة',18],['plate','طبق',250]],
-  drink:[['cup','كوب',240],['glass','كوب صغير',150],['ml','ملليلتر',1,10]]
-};
-function portionKind(f){
-  const id=f.id,name=f.name;
-  const cat=builtinCategory.get(id)||f.category||inferCategory(name);
-  if(cat==='mixed')return 'mixed';
-  if(/توست/.test(name))return 'toast';
-  if(/عيش|خبز|رقاق/.test(name))return 'bread';
-  if(/بيض|أومليت/.test(name))return 'egg';
-  if(/سكر/.test(name))return 'sugar';
-  if(/عسل/.test(name))return 'honey';
-  if(/زيت|سمن|زبدة/.test(name)&&!/بدون زيت|بقليل من الزيت/.test(name))return 'oil';
-  if(cat==='dairy')return /زبادي/.test(name)?'yogurt':/جبن/.test(name)?'cheese':'milk';
-  if(cat==='protein')return 'meat';
-  if(cat==='legumes')return 'beans';
-  if(cat==='vegetables')return 'veg';
-  if(cat==='fruit')return 'fruit';
-  if(cat==='grains')return 'cooked';
-  if(cat==='drinks')return 'drink';
-  if(cat==='fats')return 'oil';
-  if(cat==='sweets')return 'sweet';
-  return 'mixed';
-}
+// Explicit food IDs avoid matching words such as "أبيض" to "بيض" or
+// "بالزيت" to oil. Unspecified portions use grams. All household weights
+// are estimates of edible food, excluding shells, pits and bones.
+const portionProfiles=new Map();
+function assignPortions(ids,units){for(const id of ids.split(' '))portionProfiles.set(id,units)}
+const spoonCooked=[['spoon','ملعقة كبيرة مستوية',15],['cup','كوب',160]];
+const spoonBeans=[['spoon','ملعقة كبيرة مستوية',15],['cup','كوب',180]];
+const spoonVeg=[['spoon','ملعقة كبيرة مستوية',15]];
+const liquid=[['cup','كوب',240],['half','نصف كوب',120],['ml','ملليلتر',1,10]];
+const oil=[['tsp','ملعقة صغيرة مستوية',4.5],['tbsp','ملعقة كبيرة مستوية',13.5]];
+const syrup=[['tsp','ملعقة صغيرة مستوية',7],['tbsp','ملعقة كبيرة مستوية',21]];
+function breadUnits(weight){return [['loaf','رغيف',weight],['half','نصف رغيف',weight/2],['quarter','ربع رغيف',weight/4]]}
+function kernelUnits(label,weight){return [['piece',label,weight,1]]}
+assignPortions('f0 e0',breadUnits(80));
+assignPortions('e1',breadUnits(50));
+assignPortions('e2',[['slice','شريحة توست',25]]);
+// Wholemeal bread, dry flakes and dry starches vary substantially in size.
+assignPortions('f1 f8 f9 e5 e7',spoonCooked);
+assignPortions('f12 e15 e16 e17 e18',spoonBeans);
+assignPortions('f5 f23 e38 e39 e40 e41 e42 e43 e46 e51 e52 e53 e54 e55 e56 e57',spoonVeg);
+assignPortions('f13 e19',kernelUnits('بيضة دون القشر',50));
+assignPortions('e14',kernelUnits('قطعة طعمية',30));
+assignPortions('f24 e26',[['cup','كوب زبادي',240],['half','نصف كوب',120]]);
+assignPortions('f25 e25',[['cup','كوب',247],['half','نصف كوب',123.5],['ml','ملليلتر',1.03,10]]);
+assignPortions('e90 e91 e92',liquid.map(([id,label,g,step])=>[id,label,id==='ml'?1:g,step]));
+assignPortions('f33 e67',syrup);
+assignPortions('f34',oil);
+assignPortions('e71',[['tsp','ملعقة صغيرة مستوية',4],['tbsp','ملعقة كبيرة مستوية',12]]);
+assignPortions('e68',[['tsp','ملعقة صغيرة مستوية',5],['tbsp','ملعقة كبيرة مستوية',15]]);
+assignPortions('e70 e73 e74',[['tsp','ملعقة صغيرة مستوية',5],['tbsp','ملعقة كبيرة مستوية',15]]);
+assignPortions('e72',[['tsp','ملعقة صغيرة مستوية',5],['tbsp','ملعقة كبيرة مستوية',14]]);
+assignPortions('f31',[['piece','حبة سوداني مقشرة',1,1],['spoon','ملعقة كبيرة مستوية',9,1]]);
+assignPortions('f26',kernelUnits('حبة تفاح دون القلب',150));
+assignPortions('f27',kernelUnits('موزة دون القشر',118));
+assignPortions('f28',kernelUnits('برتقالة دون القشر',130));
+assignPortions('f32',kernelUnits('تمرة دون النواة',8));
+assignPortions('e58',kernelUnits('يوسفي دون القشر',80));
+assignPortions('e59',kernelUnits('جوافة متوسطة',100));
+assignPortions('e60',kernelUnits('حبة فراولة',12));
+assignPortions('e61',kernelUnits('حبة عنب',5));
+assignPortions('e62',kernelUnits('مانجو دون القشر والنواة',200));
+assignPortions('e64',kernelUnits('كمثرى متوسطة',160));
+assignPortions('e65',kernelUnits('بلحة دون النواة',15));
+assignPortions('e66',kernelUnits('تينة متوسطة',50));
+// Popcorn is measured loosely in a cup, never as a 40 g kernel.
+assignPortions('f30',[['cup','كوب فشار دون زيت',8,0.5]]);
 function defaultUnits(f){
-  const specific={
-    f26:150,f27:118,f28:130,f32:8,e58:80,e59:100,e60:12,e61:5,e62:200,e63:250,e64:160,e65:15,e66:50,
-    e0:80,e1:50,e2:25,e3:25,f0:80,e14:30
-  };
-  let template=portionTemplates[portionKind(f)];
-  if(f.id==='e14')template=[['piece','قطعة طعمية',30]];
-  return template.map(([id,label,grams,step],i)=>{
-    const base=specific[f.id];
-    if(i===0&&specific[f.id])grams=specific[f.id];
-    if(id==='half'&&specific[f.id])grams=specific[f.id]/2;
-    if(id==='quarter'&&base)grams=base/4;
-    if(id==='small'&&base)grams=base*0.75;
-    if(id==='large'&&base)grams=base*1.25;
-    return {id,label,grams,step:step||0.5};
-  });
+  if(originalNutrition.get(f.id)?.name!==f.name)return [];
+  return (portionProfiles.get(f.id)||[]).map(([id,label,grams,step])=>({id,label,grams,step:step||0.5}));
 }
 function unitsFor(f){
   const units=Array.isArray(f.units)&&f.units.length?f.units:defaultUnits(f);
@@ -73,7 +66,7 @@ function portionSheet(i,old){
     (units.find(u=>u.id===f.lastUnit)?.id||units[0].id);
   const unit=units.find(u=>u.id===unitId);
   const quantity=same?Number((n(old.g)/unit.grams).toFixed(4)):(unitId==='grams'?(f.portion||100):unitId==='ml'?100:1);
-  sheet(f.name,'<form id="portionForm" data-food-index="'+i+'" onsubmit="commitFood(event,'+i+')" oninput="previewPortion()">'+
+  sheet(f.name,'<p class="muted">'+esc(nutritionBasis(f))+' · أوزان الحبات والملاعق تقريبية.</p><form id="portionForm" data-food-index="'+i+'" onsubmit="commitFood(event,'+i+')" oninput="previewPortion()">'+
     select('unit','طريقة القياس',units.map(u=>[u.id,u.label+' · '+quantityText(u.grams)+' جم تقريباً']),unitId).replace('<select ','<select onchange="changePortionUnit()" ')+
     field('quantity','الكمية',quantity,'number','required min="0.01" max="5000" step="any"')+
     '<div class="actions">'+btn('−','adjustPortion(-1)','quiet')+btn('+','adjustPortion(1)','quiet')+'</div>'+

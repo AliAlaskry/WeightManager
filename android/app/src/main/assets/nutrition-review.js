@@ -42,8 +42,8 @@ const reviewedNutrition={
 };
 // Keep the original bundled values available for a one-time, conservative migration.
 const originalNutrition=new Map([...base,...extra].map(f=>[f.id,{...f}]));
-function ensureNutrition(s){
-  if(s.nutritionSchema===1)return;
+function ensureNutritionV1(s){
+  if(s.nutritionSchema>=1)return;
   for(const f of s.foods){
     const old=originalNutrition.get(f.id),r=reviewedNutrition[f.id];
     if(!old||!r||f.name!==old.name||f.cal!==old.cal||f.p!==old.p)continue;
@@ -54,7 +54,60 @@ function ensureNutrition(s){
   }
   s.nutritionSchema=1;
 }
+// USDA SR Legacy records, matched to the stated preparation.
+const additionalNutrition={
+  f9:[158,5.8,169737,'مكرونة مطبوخة دون إضافات'],
+  f10:[86,1.71,170440,'بطاطس مسلوقة دون القشر'],
+  f11:[90,2.01,170134,'بطاطا مشوية، الجزء المأكول'],
+  f12:[110,7.6,173753,'فول ناضج مسلوق دون زيت'],
+  f18:[116,25.51,171986,'تونة خفيفة مصفاة بالماء'],
+  f30:[387,12.94,167959,'فشار بالهواء دون زيت'],
+  f31:[567,25.8,172430,'سوداني نيئ مقشر'],
+  e15:[116,9.02,172421,'عدس مسلوق دون إضافات'],
+  e16:[139,9.73,175203,'فاصوليا بيضاء مسلوقة دون إضافات'],
+  e17:[116,7.73,173759,'لوبيا مسلوقة دون إضافات'],
+  e18:[164,8.86,173757,'حمص مسلوق دون إضافات'],
+  e36:[198,29.13,173708,'تونة خفيفة مصفاة بالزيت']
+};
+// Common commercial preparations. Actual package labels take precedence.
+const refinedNutrition={
+  f33:[304,0.3,169640,'عسل نحل'],
+  e59:[68,2.55,173044,'جوافة شائعة نيئة'],
+  e68:[595,17,170189,'طحينة سمسم محمص دون إضافات'],
+  e72:[717,0.85,173410,'زبدة مملحة'],
+  e73:[680,0.96,171009,'مايونيز عادي']
+};
+function ensureNutrition(s){
+  ensureNutritionV1(s);
+  if(s.nutritionSchema<2){
+  for(const f of s.foods){
+    const old=originalNutrition.get(f.id),previous=reviewedNutrition[f.id],r=additionalNutrition[f.id];
+    if(!old||!r||f.name!==old.name)continue;
+    const cal=previous?previous[0]:old.cal,p=previous?previous[1]:old.p;
+    if(f.cal!==cal||f.p!==p)continue;
+    for(const d of Object.values(s.days||{}))for(const m of d.meals||[])for(const i of m.items||[])
+      if(i.id===f.id&&!i.snapshot)i.snapshot={name:f.name,cal:f.cal,p:f.p};
+    f.cal=r[0];f.p=r[1];
+  }
+  s.nutritionSchema=2;
+  }
+  if(s.nutritionSchema>=3)return;
+  for(const f of s.foods){
+    const old=originalNutrition.get(f.id),previous=reviewedNutrition[f.id],r=refinedNutrition[f.id];
+    if(!old||!previous||!r||f.name!==old.name||f.cal!==previous[0]||f.p!==previous[1])continue;
+    for(const d of Object.values(s.days||{}))for(const m of d.meals||[])for(const i of m.items||[])
+      if(i.id===f.id&&!i.snapshot)i.snapshot={name:f.name,cal:f.cal,p:f.p};
+    f.cal=r[0];f.p=r[1];
+  }
+  s.nutritionSchema=3;
+}
 function nutritionBasis(f){
+  const refined=refinedNutrition[f.id];
+  if(refined&&originalNutrition.get(f.id)?.name===f.name&&f.cal===refined[0]&&f.p===refined[1])
+    return 'USDA SR '+refined[2]+' · '+refined[3];
+  const a=additionalNutrition[f.id],original=originalNutrition.get(f.id);
+  if(a&&original&&f.name===original.name&&f.cal===a[0]&&f.p===a[1])
+    return 'USDA SR '+a[2]+' · '+a[3];
   const r=reviewedNutrition[f.id],old=originalNutrition.get(f.id);
   return r&&old&&f.name===old.name&&f.cal===r[0]&&f.p===r[1]
     ?nutritionReferences[r[2]]+' · '+r[3]:nutritionReferences.estimate;
