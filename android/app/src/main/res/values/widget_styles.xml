@@ -1,0 +1,11 @@
+<resources>
+  <style name="WidgetAction" parent="@android:style/Widget.Material.Button">
+    <item name="android:background">@drawable/widget_button</item>
+    <item name="android:backgroundTint">@null</item>
+    <item name="android:textColor">#17483B</item>
+    <item name="android:minWidth">0dp</item>
+    <item name="android:minHeight">38dp</item>
+    <item name="android:padding">3dp</item>
+    <item name="android:layout_margin">2dp</item>
+  </style>
+</resources>

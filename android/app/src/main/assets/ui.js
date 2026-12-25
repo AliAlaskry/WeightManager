@@ -91,7 +91,7 @@ function filterFood(q,library=false){
       btn('اختيار','pickFood('+i+')'))+'</div>').join('')||'<p class="muted">لا توجد نتائج.</p>';
 }
 function foodPage(){
-  app.innerHTML='<div class="pageTitle"><h1>مكتبة الأطعمة</h1></div><div class="card"><input aria-label="بحث" placeholder="ابحث عن صنف..." oninput="filterFood(this.value,true)"><div id="editResults"></div></div>'+
+  app.innerHTML='<div class="pageTitle"><h1>مكتبة الأطعمة</h1></div><div class="card"><input class="librarySearch" aria-label="بحث" placeholder="ابحث عن صنف..." oninput="filterFood(this.value,true)"><div id="editResults"></div></div>'+
     '<div class="floatingAction">'+btn('+ إضافة صنف','editFoodPage(-1)','primary')+'</div>';
   filterFood('',true);
 }
