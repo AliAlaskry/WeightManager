@@ -12,7 +12,8 @@ function mealCard(m,j){
   let c=0,p=0;for(const i of m.items){const f=i.snapshot||food(i.id);if(f){c+=n(i.g)*n(f.cal)/100;p+=n(i.g)*n(f.p)/100}}
   const head='<span><b>'+esc(m.name)+'</b><small>'+(m.items.length?fmt(c)+' سعرة · '+fmt(p)+' جم بروتين':'لم يسجل بعد')+'</small></span><span class="chev">⌄</span>';
   const items=m.items.map((i,k)=>{const f=i.snapshot||food(i.id);return '<div class="listRow"><div><b>'+esc(f?.name||'صنف')+
-    '</b><small>'+esc(i.g)+' جم · '+fmt(n(i.g)*n(f?.cal)/100)+' سعرة</small></div>'+
+    '</b><small>'+(i.portion?quantityText(i.portion.quantity)+' '+esc(i.portion.label)+' · ':'')+
+    '≈ '+quantityText(i.g)+' جم · '+fmt(n(i.g)*n(f?.cal)/100)+' سعرة</small></div>'+
     menuButton([['تعديل','editItem',[j,k]],['حذف','removeItem',[j,k],true]],'إجراءات الطعام')+'</div>'}).join('');
   return disclosure('meal'+j,head,items+'<div class="actions">'+btn('+ إضافة طعام','openPicker('+j+')','primary')+
     (!m.items.length&&previousMeal(j)?btn('تكرار آخر وجبة','repeatMeal('+j+')'):'')+
@@ -97,24 +98,30 @@ function recentFoodButtons(){
     .map(i=>btn(esc(state.foods[i].name),'pickFood('+i+')','quiet')).join('')+'</div>';
 }
 function pickFood(i){
-  const f=state.foods[i],old=editIndex>=0?day().meals[meal]?.items[editIndex]:null;
-  sheet(f.name,'<form onsubmit="commitFood(event,'+i+')">'+field('g','الكمية بالجرام',old?.g||f.portion||100,'number','required min="1" max="5000" step="any"')+
-    '<button>'+(old?'تحديث الطعام':'إضافة للوجبة')+'</button></form>');
+  const old=editIndex>=0?day().meals[meal]?.items[editIndex]:null;
+  portionSheet(i,old);
 }
 function commitFood(e,i){
   e.preventDefault();const f=state.foods[i],items=day().meals[meal]?.items;if(!items)return;
-  const old=editIndex>=0?items[editIndex]:null,item={id:f.id,g:n(new FormData(e.target).get('g')),at:old?.at||stamp(),
-    snapshot:{name:f.name,cal:f.cal,p:f.p}};
+  const data=new FormData(e.target),unit=unitsFor(f).find(u=>u.id===data.get('unit')),quantity=Number(data.get('quantity'));
+  const grams=unit?Math.round(unit.grams*quantity*100)/100:NaN;
+  if(!unit||!Number.isFinite(grams)||quantity<=0||grams<1||grams>5000){notice('راجع الكمية والحدود');return}
+  const old=editIndex>=0?items[editIndex]:null,item={id:f.id,g:grams,at:old?.at||stamp(),
+    snapshot:old?.id===f.id&&old.snapshot?old.snapshot:{name:f.name,cal:f.cal,p:f.p}};
+  if(unit.id!=='grams')item.portion={unit:unit.id,label:unit.label,quantity};
+  f.lastUnit=unit.id;
   if(old)items[editIndex]=item;else items.push(item);editIndex=-1;
   if(save()){render();notice('تم تحديث الطعام')}
 }
 function editItem(j,k){
   const item=day().meals[j].items[k],f=item.snapshot||food(item.id);
+  const index=state.foods.findIndex(x=>x.id===item.id);
+  if(index>=0){meal=j;editIndex=k;pickFood(index);return}
   sheet(f?.name||'تعديل الطعام','<form onsubmit="updateItemGrams(event,'+j+','+k+')">'+
     field('g','الكمية بالجرام',item.g,'number','required min="1" max="5000" step="any"')+
     '<div class="actions"><button>تحديث الكمية</button>'+btn('تغيير الصنف','openPicker('+j+','+k+')')+'</div></form>');
 }
-function updateItemGrams(e,j,k){e.preventDefault();day().meals[j].items[k].g=n(new FormData(e.target).get('g'));
+function updateItemGrams(e,j,k){e.preventDefault();day().meals[j].items[k].g=n(new FormData(e.target).get('g'));delete day().meals[j].items[k].portion;
   if(save()){render();notice('تم تحديث الكمية')}}
 function renameMeal(j){sheet('تعديل اسم الوجبة','<form onsubmit="saveMealName(event,'+j+')">'+
   field('name','الاسم',day().meals[j].name,'text','required maxlength="40"')+'<button>تحديث</button></form>')}

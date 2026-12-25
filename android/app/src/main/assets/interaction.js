@@ -26,7 +26,7 @@ function closeMenu(restore=false){
 }
 function runMenuAction(name,args){
   const actions={editFoodPage,deleteFood,editItem,removeItem,renameMeal,deleteMeal,openMove,removeActivity,
-    editCategory,deleteCategory,requestBulk};
+    editCategory,deleteCategory,requestBulk,editUnits};
   if(Object.prototype.hasOwnProperty.call(actions,name))actions[name](...args);
 }
 function openMenu(anchor){

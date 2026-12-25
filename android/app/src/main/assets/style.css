@@ -154,6 +154,8 @@ input[data-number]{font-variant-numeric:tabular-nums;text-align:start}
 .habitRow b{flex:1}.habitCheck{width:25px;height:25px;border:1px solid #9ab9a4;border-radius:9px;display:grid;place-items:center;color:var(--green)}
 .habitRow.checked{background:#e1f1e4;border-color:#94c6a4}.habitRow.checked .habitCheck{background:var(--green);color:white}
 .habitRow small{color:var(--green);font-weight:bold;white-space:nowrap}
+.portionPreview{background:var(--soft);border-radius:12px;padding:12px;margin:10px 0;color:var(--deep);font-weight:bold}
+.unitRow{border:1px solid var(--line);border-radius:12px;padding:9px;margin:8px 0}
 .motivationHero .levelTrack{height:7px}.motivationHero{background:linear-gradient(125deg,#17483b,#286b50)}
 .energyEmpty{background:#ffffff14;border-radius:12px;padding:12px;margin:9px 0;color:#d9efde}
 @media(max-width:380px){.habitRow{padding:8px}.coachOptions .actions{gap:4px}}

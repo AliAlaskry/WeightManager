@@ -77,7 +77,7 @@ function libraryResults(q){
       ' ontoggle="rememberLibrary(this)"><summary><span class="foldIcon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h7l2 3h9v9H3z M3 7V5h7l2 2h9v3"/></svg></span>'+
       '<span class="foldLabel"><b>'+esc(c.name)+'</b><small>'+fmt(rows.length)+' صنف</small></span><span class="foldArrow" aria-hidden="true">⌄</span></summary>'+
       rows.map(([f,i])=>'<div class="listRow"><div><b>'+esc(f.name)+'</b><small>'+fmt(f.cal)+' سعرة · '+esc(f.p)+' جم بروتين / 100 جم</small></div>'+
-      menuButton([['تعديل','editFoodPage',[i]],['حذف','deleteFood',[i],true]],'إجراءات الصنف')+'</div>').join('')+
+      menuButton([['تعديل','editFoodPage',[i]],['وحدات القياس','editUnits',[i]],['حذف','deleteFood',[i],true]],'إجراءات الصنف')+'</div>').join('')+
       (!rows.length?'<small class="muted">لا توجد أصناف في هذا القسم.</small>':'')+'</details><div class="libraryControls">'+controls+'</div></section>';
   }).join('')||'<p class="muted">لا توجد نتائج.</p>';
 }

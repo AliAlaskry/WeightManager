@@ -9,7 +9,7 @@ try{
   let html=fs.readFileSync(file,'utf8');
   html=html.replace('<script src="foods.js"></script>',`<script>
     const fixture={version:2,settings:{weight:105,height:174,age:24,sex:'male',activity:1.2,rate:0.3},foods:[],days:{}};
-    window.Native={read:()=>JSON.stringify(fixture),write:()=>true,reminderSettings:()=>'{"enabled":false,"hour":19,"minute":0}'};
+    window.Native={read:()=>JSON.stringify({...fixture,foods:[...base,...extra]}),write:()=>true,reminderSettings:()=>'{"enabled":false,"hour":19,"minute":0}'};
   </script><script src="foods.js"></script>`);
   html=html.replace('</body>',`<script>
     try{
@@ -30,6 +30,14 @@ try{
       toggleLibrary(false);check(!document.querySelector('.libraryGroup details[open]'),'collapse');
       editCategory();check(document.querySelector('#sheet').open,'category sheet');closeSheet();
       go('today');day().water=1;day().meals[0].items.push({id:'f0',g:100,snapshot:{name:'اختبار',cal:100,p:10}});
+      quickFood();pickFood(0);
+      const portion=document.querySelector('#portionForm');
+      portion.elements.unit.value='half';changePortionUnit();portion.elements.quantity.value='2';
+      portion.dispatchEvent(new Event('input',{bubbles:true}));portion.requestSubmit();
+      check(day().meals[0].items.at(-1).g===80,'household conversion');
+      day().meals[0].items.pop();editIndex=-1;
+      editUnits(0);check(document.querySelectorAll('.unitRow').length>=3,'custom units');
+      addUnitRow();check(document.querySelector('.unitRow:last-child'),'custom unit row');closeSheet();
       requestBulk('items',0);check(document.querySelector('#sheet').open,'bulk confirmation');
       applyBulk('items',0);check(day().meals[0].items.length===0,'bulk clear');undoBulk();
       check(day().meals[0].items.length===1,'bulk undo');
