@@ -17,12 +17,17 @@ try{
       check(document.querySelector('.coachCard'),'coach');
       go('progress');check(document.querySelectorAll('.calDay').length>=28,'calendar');
       go('food');check(document.querySelectorAll('.libraryGroup').length>0,'categories');
+      check(document.querySelector('.libraryGroup details'),'foldout');
+      toggleLibrary(true);check(document.querySelector('.libraryGroup details[open]'),'expand');
+      toggleLibrary(false);check(!document.querySelector('.libraryGroup details[open]'),'collapse');
       editCategory();check(document.querySelector('#sheet').open,'category sheet');closeSheet();
       go('today');day().water=1;day().meals[0].items.push({id:'f0',g:100,snapshot:{name:'اختبار',cal:100,p:10}});
       requestBulk('items',0);check(document.querySelector('#sheet').open,'bulk confirmation');
       applyBulk('items',0);check(day().meals[0].items.length===0,'bulk clear');undoBulk();
       check(day().meals[0].items.length===1,'bulk undo');
       openInbox();check(document.querySelector('#sheet').open,'inbox');closeSheet();
+      go('friends');check(document.querySelector('input[name=nickname]'),'friends');
+      importFriend();check(document.querySelector('textarea[name=card]'),'friend import');closeSheet();
       go('settings');openReminder();check(document.querySelector('input[type=time]'),'reminders');
       document.body.insertAdjacentHTML('beforeend','<pre id="testResult">PASS</pre>');
     }catch(e){document.body.insertAdjacentHTML('beforeend','<pre id="testResult">FAIL '+e.message+'</pre>')}

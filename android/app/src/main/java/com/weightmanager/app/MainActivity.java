@@ -61,7 +61,7 @@ public class MainActivity extends Activity {
         String action = getIntent().getAction();
         if (action != null && action.startsWith("com.weightmanager.app.WIDGET_") && web != null) {
             String route = action.substring("com.weightmanager.app.WIDGET_".length());
-            if (java.util.Arrays.asList("weight","food","move","water","sleep","measures","summary","inbox").contains(route))
+            if (java.util.Arrays.asList("weight","food","move","water","sleep","measures","summary","inbox","finish").contains(route))
                 web.evaluateJavascript("openFromWidget(" + JSONObject.quote(route) + ")", null);
             getIntent().setAction(null);
         }
@@ -73,6 +73,13 @@ public class MainActivity extends Activity {
     }
     public final class Bridge {
         @JavascriptInterface public String read() { return store.read(); }
+        @JavascriptInterface public void shareText(String text) {
+            if (text == null || text.length() > 2000) return;
+            runOnUiThread(() -> {
+                Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+                startActivity(Intent.createChooser(send, "مشاركة بطاقة التقدم"));
+            });
+        }
         @JavascriptInterface public String reminderSettings() { return ReminderScheduler.settings(MainActivity.this).toString(); }
         @JavascriptInterface public void setReminder(boolean enabled, int hour, int minute) {
             runOnUiThread(() -> {

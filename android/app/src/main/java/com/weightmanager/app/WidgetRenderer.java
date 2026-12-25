@@ -22,6 +22,7 @@ final class WidgetRenderer {
         view.setTextColor(R.id.widget_net, summary.surplus ? 0xffefbc78 : 0xffffffff);
         view.setTextViewText(R.id.widget_energy, summary.energy);
         view.setTextViewText(R.id.widget_stats, summary.stats);
+        view.setTextViewText(R.id.widget_goal, summary.goal);
         view.setTextViewText(R.id.widget_coach, "✦  " + summary.coach + "  ‹");
         Intent suggestion = new Intent(context, MainActivity.class)
             .setAction("com.weightmanager.app.WIDGET_" + summary.route)

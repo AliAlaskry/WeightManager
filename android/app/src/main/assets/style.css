@@ -101,6 +101,10 @@ dialog::backdrop{background:#122d2580}#sheetBody{padding:16px 18px calc(18px + e
 .calendarLegend span{display:flex;align-items:center;gap:5px}.calendarLegend i{display:inline-block;width:11px;height:11px;border-radius:3px}
 .calendarLegend .empty{background:#edf0ed;border:1px solid #cdd5ce}
 .libraryGroup{padding:12px 0;border-bottom:1px solid var(--line)}.libraryGroup small{display:block}
+.libraryGroup{position:relative;padding:7px 0}
+.libraryGroup summary{display:flex;align-items:center;justify-content:space-between;min-height:50px;gap:8px;padding:4px 0 4px 44px}
+.libraryControls{position:absolute;inset-inline-end:0;top:12px}
+.libraryGroup details[open] .listRow{padding-inline-start:10px}
 .dangerButton{background:#963e31;color:white}
 .checkLabel{display:flex;align-items:center;gap:10px}.checkLabel input{width:20px;height:20px}
 .undoBar,.celebration{position:fixed;z-index:25;box-shadow:0 5px 24px #163c3040}
@@ -112,3 +116,11 @@ dialog::backdrop{background:#122d2580}#sheetBody{padding:16px 18px calc(18px + e
 @keyframes celebrateIn{from{opacity:0;transform:translateX(-50%) scale(.8)}to{opacity:1;transform:translateX(-50%) scale(1)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
 @media(max-width:390px){.coachCard{grid-template-columns:36px 1fr}.coachSpark{width:35px;height:35px}.coachButton{grid-column:2;justify-self:start}}
+.goalCard{border-inline-start:4px solid #a8b9ad}
+.goalCard.achieved{border-inline-start-color:#287b52;background:#edf7ee}
+.goalCard.over,.goalCard.review{border-inline-start-color:#b47a28;background:#fff7e8}
+.goalCard button{margin-top:9px}.goalBadge{font-size:24px;color:var(--green)}
+.calDay.achieved,.calendarLegend .achieved{background:#287b52;color:white}
+.calDay.over,.calendarLegend .over{background:#f3d49e;color:#624111}
+.calDay.review,.calendarLegend .review{background:#e7c6a9;color:#624111}
+.calDay.pending,.calendarLegend .pending{background:#cbe8d4;color:#17483b}

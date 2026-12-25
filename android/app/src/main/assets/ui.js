@@ -26,7 +26,7 @@ function save(){
     const coach=coachFor(d);
     state.widgetSummary={date:today(),goal:state.widgetGoal,base:p.bmr*1.2,proteinGoal:p.protein,cal:t?.calories||0,protein:t?.protein||0,
       minutes:t?.minutes||0,km:t?.km||0,water:n(d?.water),sleep:n(d?.sleep),exercise:t?.exercise||0,balance:t?.balance??-p.bmr*1.2,
-      coach:coach.action,route:coach.route}}
+      coach:coach.action,route:coach.route,goalStatus:goalStatus(d),streak:engagementStats().streak}}
   const ok=Native.write(JSON.stringify(state));if(!ok)notice('تعذر الحفظ المحلي. صدّر نسخة احتياطية.');return ok
 }
 const field=(name,label,value='',type='number',attrs='')=>'<label>'+label+'<input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+attrs+'></label>';
@@ -42,6 +42,7 @@ const icons={
 function icon(name){return '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[name]+'"/></svg>'}
 function go(p){closeSheet();page=p;render();window.scrollTo(0,0)}
 function goBack(){const d=document.querySelector('#sheet');if(d?.open){closeSheet();return true}
+  if(page==='friends'){go('progress');return true}
   if(page!=='today'&&page!=='setup'){go('today');return true}return false}
 function render(){
   closeSheet();if(!ready()&&page!=='settings')page='setup';
@@ -49,11 +50,12 @@ function render(){
   if(inbox){inbox.hidden=!ready();inbox.classList?.toggle('unread',state.inboxSeen!==today())}
   nav.style.display=page==='setup'?'none':'flex';
   nav.innerHTML=[['today','يومي'],['progress','رحلتي'],['food','الأطعمة'],['settings','الإعدادات']].map(([p,l])=>
-    '<button type="button" '+(page===p?'aria-current="page"':'')+' class="'+(page===p?'active':'')+'" onclick="go(\''+p+'\')">'+icon(p)+'<span>'+l+'</span></button>').join('');
+    '<button type="button" '+(page===p||(page==='friends'&&p==='progress')?'aria-current="page"':'')+' class="'+(page===p||(page==='friends'&&p==='progress')?'active':'')+'" onclick="go(\''+p+'\')">'+icon(p)+'<span>'+l+'</span></button>').join('');
   if(page==='setup'||page==='settings')settingsPage();
   else if(page==='today')todayPage();
   else if(page==='progress')progressPage();
   else if(page==='food')foodPage();
+  else if(page==='friends')friendsPage();
 }
 function settingsPage(){
   const s=state.settings,setup=!ready();
@@ -82,6 +84,7 @@ function submitSettings(e){
   state.settings={...state.settings,...f};if(save()){go('today');notice('تم حفظ الإعدادات')}
 }
 function filterFood(q,library=false){
+  const recent=document.querySelector('#recentFoods');if(!library&&recent)recent.hidden=!!q.trim();
   const el=document.querySelector(library?'#editResults':'#results');if(!el)return;
   if(library){el.innerHTML=libraryResults(q);return}
   el.innerHTML=state.foods.map((f,i)=>[f,i]).filter(([f])=>f.name.includes(q.trim())).map(([f,i])=>
@@ -90,7 +93,8 @@ function filterFood(q,library=false){
       btn('اختيار','pickFood('+i+')'))+'</div>').join('')||'<p class="muted">لا توجد نتائج.</p>';
 }
 function foodPage(){
-  app.innerHTML='<div class="pageTitle"><h1>مكتبة الأطعمة</h1></div><div class="card"><input class="librarySearch" aria-label="بحث" placeholder="ابحث عن صنف..." oninput="filterFood(this.value,true)"><div id="editResults"></div></div>'+
+  app.innerHTML='<div class="pageTitle"><h1>مكتبة الأطعمة</h1></div><div class="card"><input class="librarySearch" aria-label="بحث" placeholder="ابحث عن صنف..." oninput="filterFood(this.value,true)">'+
+    '<div class="actions">'+btn('فتح الأقسام','toggleLibrary(true)','quiet')+btn('طي الأقسام','toggleLibrary(false)','quiet')+'</div><div id="editResults"></div></div>'+
     '<div class="floatingAction">'+btn('+ إضافة صنف','editFoodPage(-1)','primary')+btn('+ قسم','editCategory(-1)')+'</div>';
   filterFood('',true);
 }

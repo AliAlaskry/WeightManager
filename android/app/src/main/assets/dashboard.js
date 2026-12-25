@@ -15,6 +15,7 @@ function mealCard(m,j){
     '</b><small>'+esc(i.g)+' جم · '+fmt(n(i.g)*n(f?.cal)/100)+' سعرة</small></div>'+
     menuButton([['تعديل','editItem',[j,k]],['حذف','removeItem',[j,k],true]],'إجراءات الطعام')+'</div>'}).join('');
   return disclosure('meal'+j,head,items+'<div class="actions">'+btn('+ إضافة طعام','openPicker('+j+')','primary')+
+    (!m.items.length&&previousMeal(j)?btn('تكرار آخر وجبة','repeatMeal('+j+')'):'')+
     menuButton([['تعديل الاسم','renameMeal',[j]],['حذف كل الأصناف','requestBulk',['items',j],true],['حذف الوجبة','deleteMeal',[j],true]],'إجراءات الوجبة')+'</div>','meal');
 }
 function todayPage(){
@@ -23,7 +24,7 @@ function todayPage(){
     '<div class="dateControls">'+btn('‹','shiftDay(-1)','quiet')+'<input aria-label="تاريخ السجل" type="date" value="'+esc(selected)+
     '" onchange="selected=this.value||today();expanded.clear();render()">'+btn('›','shiftDay(1)','quiet')+'</div></div>'+
     '<div class="jumpNav" aria-label="أقسام اليوم">'+[['الملخص','summarySection'],['الطعام','foodSection'],['الحركة','movementSection'],['القياسات','measureSection']].map(([l,id])=>btn(l,"jump('"+id+"')",'chip')).join('')+'</div>'+
-    energyCard(d,t)+(selected===today()?coachCard(d):'')+
+    energyCard(d,t)+goalCard(d)+(selected===today()?coachCard(d):'')+
     '<div class="quickStats">'+tile('البروتين',fmt(t.protein)+' / '+fmt(t.proteinTarget)+' جم')+
     tile('الحركة',decimal(t.minutes)+' د · '+decimal(t.km)+' كم')+'</div>'+
     '<section class="card" id="foodSection"><div class="sectionHead"><h2>الوجبات</h2><div class="actions">'+btn('+ طعام','quickFood()','primary')+
@@ -65,9 +66,33 @@ function openPicker(j,k=-1){
   meal=j;editIndex=k;
   sheet(k>=0?'تغيير الصنف':'إضافة طعام',
     select('mealChoice','الوجبة',day().meals.map((m,i)=>[String(i),m.name]),String(j))+
-    '<input aria-label="بحث الطعام" placeholder="ابحث عن صنف..." oninput="filterFood(this.value)"><div id="results" class="results"></div>');
+    '<input aria-label="بحث الطعام" placeholder="ابحث عن صنف..." oninput="filterFood(this.value)">'+
+    '<div id="recentFoods">'+recentFoodButtons()+'</div><div id="results" class="results"></div>');
   document.querySelector('#sheet select[name="mealChoice"]').onchange=e=>{meal=n(e.target.value);editIndex=-1};
   filterFood('');
+}
+function previousMeal(j){
+  const name=day().meals[j]?.name;
+  for(const k of Object.keys(state.days).filter(k=>k<selected).sort().reverse()){
+    const m=state.days[k].meals.find(m=>m.name===name&&m.items.length);
+    if(m)return m;
+  }
+  return null;
+}
+function repeatMeal(j){
+  const target=day().meals[j],previous=previousMeal(j);
+  if(!target||target.items.length||!previous)return;
+  target.items=previous.items.map(i=>({...i,snapshot:i.snapshot?{...i.snapshot}:undefined,at:stamp()}));
+  if(save()){render();notice('تم تكرار الوجبة، يمكنك تعديل الكميات')}
+}
+function recentFoodButtons(){
+  const recent=new Map();
+  for(const k of Object.keys(state.days).sort().reverse())
+    for(const m of state.days[k].meals)for(const i of m.items)
+      if(!recent.has(i.id)&&food(i.id))recent.set(i.id,state.foods.findIndex(f=>f.id===i.id));
+  if(!recent.size)return '';
+  return '<small>أصناف استخدمتها مؤخراً</small><div class="actions">'+[...recent.values()].slice(0,5)
+    .map(i=>btn(esc(state.foods[i].name),'pickFood('+i+')','quiet')).join('')+'</div>';
 }
 function pickFood(i){
   const f=state.foods[i],old=editIndex>=0?day().meals[meal]?.items[editIndex]:null;
@@ -142,6 +167,7 @@ function openFromWidget(action){
   if(action==='move')openMove();
   if(action==='water')openDaily('water');
   if(action==='sleep')openDaily('sleep');
+  if(action==='finish')finishDay();
 }
 function weightChart(r,target){
   if(!r.length)return '<p class="muted">سجّل وزنًا لعرض الاتجاه.</p>';
@@ -161,7 +187,7 @@ function progressPage(){
   app.innerHTML='<div class="pageTitle"><h1>رحلتي</h1></div><section class="card"><small>الوزن الحالي</small>'+
     '<div class="bigNumber">'+decimal(w)+' <span>كجم</span></div><div class="quickStats">'+tile('الهدف',s.target?decimal(s.target)+' كجم':'معدل أسبوعي')+
     tile('التغير من البداية',(delta>0?'+':'')+decimal(delta)+' كجم')+'</div>'+btn('تسجيل الوزن',"openFromWidget('weight')",'primary')+'</section>'+
-    calendarCard()+'<section class="card"><h2>اتجاه الوزن</h2>'+weightChart(r,n(s.target))+'</section>'+
+    calendarCard()+weeklyCard()+friendsTeaser()+'<section class="card"><h2>اتجاه الوزن</h2>'+weightChart(r,n(s.target))+'</section>'+
     '<section class="card"><h2>القراءات السابقة</h2>'+(rows.length?rows.slice(0,5).join(''):'<p class="muted">لا توجد قراءات يومية بعد.</p>')+
     (rows.length>5?disclosure('history','عرض كل القراءات',rows.slice(5).join(''),'disclosure'):'')+'</section>'+
     '<section class="card">'+disclosure('metrics','تفاصيل الحساب','<div class="calc"><p>مؤشر كتلة الجسم <b>'+(w/(n(s.height)/100)**2).toFixed(1)+'</b></p>'+

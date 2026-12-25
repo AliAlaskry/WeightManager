@@ -10,7 +10,7 @@ const ctx = vm.createContext({
   setTimeout() {}, clearTimeout() {}, Date, structuredClone, alert: m => {throw Error(m)}, confirm: () => true
 });
 for (const file of ['foods.js', 'domain.js', 'ui.js', 'metrics.js', 'interaction.js', 'energy-view.js',
-  'library.js','engagement.js','bulk.js','reminders.js','dashboard.js']) {
+  'library.js','goal-streak.js','engagement.js','friends.js','weekly.js','bulk.js','reminders.js','dashboard.js']) {
   vm.runInContext(fs.readFileSync('android/app/src/main/assets/' + file, 'utf8'), ctx, {filename: file});
   if (file === 'domain.js') ctx.WM = ctx.window.WM;
 }
@@ -41,12 +41,14 @@ assert.equal(vm.runInContext('day().weight',ctx),104);
 assert.equal(vm.runInContext("Object.keys(state.days).length",ctx),1);
 assert.equal(vm.runInContext("state.categories.length",ctx),10);
 assert.equal(vm.runInContext("state.foods.every(f=>!!f.category)",ctx),true);
+assert.equal(vm.runInContext("builtinCategory.size",ctx),131);
+assert.equal(vm.runInContext("state.foods.every(f=>f.category===builtinCategory.get(f.id))",ctx),true);
 assert.equal(vm.runInContext("logStatus(day())",ctx),'partial');
 vm.runInContext("day().water=1;save()",ctx);
 assert.equal(vm.runInContext("logStatus(day())",ctx),'complete');
-assert.equal(vm.runInContext("state.engagement.rewarded.filter(k=>k===today()).length",ctx),1);
+assert.equal(vm.runInContext("state.engagement.goalRewarded.length",ctx),0);
 vm.runInContext("save()",ctx);
-assert.equal(vm.runInContext("state.engagement.rewarded.filter(k=>k===today()).length",ctx),1);
+assert.equal(vm.runInContext("state.engagement.goalRewarded.length",ctx),0);
 vm.runInContext("day().meals[0].items.push({id:'f0',g:100});day().activities.push({type:'walk',amount:10});applyBulk('items',0)",ctx);
 assert.equal(vm.runInContext("day().meals[0].items.length",ctx),0);
 assert.equal(vm.runInContext("day().activities.length",ctx),1);
@@ -59,6 +61,24 @@ assert.equal(vm.runInContext("day().meals.some(m=>m.name==='سناك')",ctx),fal
 vm.runInContext("undoBulk();const oldCategory=state.categories[0].id;state.foods[0].category=oldCategory;deleteCategory(0);ensureCategories()",ctx);
 assert.equal(vm.runInContext("state.foods[0].category",ctx),'uncategorized');
 assert.equal(vm.runInContext("state.categories.length",ctx),9);
+assert.equal(vm.runInContext("goalAssessment(1800,2000,0,1500,false).status",ctx),'pending');
+assert.equal(vm.runInContext("goalAssessment(1800,2000,0,1500,true).status",ctx),'achieved');
+assert.equal(vm.runInContext("goalAssessment(2100,2000,150,1500,true).status",ctx),'achieved');
+assert.equal(vm.runInContext("goalAssessment(2100,2000,0,1500,true).status",ctx),'over');
+assert.equal(vm.runInContext("goalAssessment(700,2000,0,1500,true).status",ctx),'review');
+vm.runInContext("day().meals=[{name:'غداء',items:[{id:'f0',g:100,snapshot:{cal:1800,p:20}}]}];confirmGoalDay()",ctx);
+assert.equal(vm.runInContext("goalStatus(day())",ctx),'achieved');
+assert.equal(vm.runInContext("engagementStats().streak",ctx),1);
+assert.equal(vm.runInContext("state.engagement.goalRewarded.length",ctx),1);
+vm.runInContext("day().meals[0].items[0].g=200;save()",ctx);
+assert.equal(vm.runInContext("goalStatus(day())",ctx),'pending');
+assert.equal(vm.runInContext("!!day().energyClose",ctx),false);
+assert.equal(vm.runInContext("engagementStats().streak",ctx),0);
+assert.equal(vm.runInContext("parseFriend(encodeFriend({...ownFriendCard(),name:'صديق'})).name",ctx),'صديق');
+assert.equal(vm.runInContext("Object.keys(ownFriendCard()).sort().join(',')",ctx),'active,asOf,id,level,name,streak,week');
+assert.equal(vm.runInContext("activeDaysInWeek(weekStart(today()))",ctx)>=0,true);
+assert.equal(vm.runInContext("weeklySummary().closed>=0",ctx),true);
+assert.throws(()=>vm.runInContext("parseFriend('WMFRIEND1:{}')",ctx));
 vm.runInContext("go('progress')",ctx);
 assert.match(elements['#app'].innerHTML,/تقويم الاستمرارية/);
 assert.match(elements['#app'].innerHTML,/openCalendarDay/);

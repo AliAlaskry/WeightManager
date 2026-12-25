@@ -19,6 +19,8 @@
  <ProgressBar android:id="@+id/widget_progress" style="?android:attr/progressBarStyleHorizontal"
    android:layout_width="match_parent" android:layout_height="8dp" android:layout_marginTop="4dp"
    android:layout_marginBottom="4dp" android:progressDrawable="@drawable/widget_progress" android:progressTint="#8DD7A4" android:max="100"/>
+ <TextView android:id="@+id/widget_goal" android:layout_width="match_parent" android:layout_height="wrap_content"
+   android:textColor="#B7E4D0" android:textSize="12sp" android:textStyle="bold"/>
  <TextView android:id="@+id/widget_stats" android:layout_width="match_parent" android:layout_height="wrap_content"
    android:text="الحركة والماء والنوم" android:textColor="#D9EFDE" android:textSize="12sp"/>
  <TextView android:id="@+id/widget_coach" android:layout_width="match_parent" android:layout_height="wrap_content"
