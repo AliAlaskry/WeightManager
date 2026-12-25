@@ -37,6 +37,13 @@ public class WeightWidget extends AppWidgetProvider {
                 if (latest > 0) {
                     weight = String.format(Locale.US, "%.1f كجم", latest);
                     detail = "آخر قياس • " + date;
+                } else {
+                    JSONObject settings = state.optJSONObject("settings");
+                    double initial = settings == null ? 0 : settings.optDouble("weight", settings.optDouble("start", 0));
+                    if (initial > 0) {
+                        weight = String.format(Locale.US, "%.1f كجم", initial);
+                        detail = "الوزن الابتدائي";
+                    }
                 }
             }
         } catch (Exception ignored) {} finally { store.close(); }
@@ -46,6 +53,12 @@ public class WeightWidget extends AppWidgetProvider {
             v.setTextViewText(R.id.widget_detail, detail);
             v.setOnClickPendingIntent(R.id.widget_weight, PendingIntent.getActivity(c, 0,
                 new Intent(c, MainActivity.class), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+            v.setOnClickPendingIntent(R.id.widget_open, PendingIntent.getActivity(c, 0,
+                new Intent(c, MainActivity.class), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+            v.setOnClickPendingIntent(R.id.widget_log, PendingIntent.getActivity(c, 1,
+                new Intent(c, MainActivity.class).setAction("com.weightmanager.app.LOG_WEIGHT")
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
             m.updateAppWidget(id, v);
         }
     }

@@ -16,6 +16,7 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         store = new Store(this);
+        WeightWidget.refresh(this);
         web = new WebView(this);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -26,6 +27,7 @@ public class MainActivity extends Activity {
         s.setAllowUniversalAccessFromFileURLs(false);
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
+            @Override public void onPageFinished(WebView v, String url) { handleWidgetIntent(); }
         });
         web.setWebChromeClient(new WebChromeClient());
         web.addJavascriptInterface(new Bridge(), "Native");
@@ -36,6 +38,17 @@ public class MainActivity extends Activity {
         });
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
+    }
+    private void handleWidgetIntent() {
+        if ("com.weightmanager.app.LOG_WEIGHT".equals(getIntent().getAction()) && web != null) {
+            web.evaluateJavascript("openWeight()", null);
+            getIntent().setAction(null);
+        }
+    }
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleWidgetIntent();
     }
     public final class Bridge {
         @JavascriptInterface public String read() { return store.read(); }

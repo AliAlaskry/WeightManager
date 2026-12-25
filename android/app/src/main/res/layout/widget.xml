@@ -4,4 +4,10 @@
  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="رفيق الوزن" android:textColor="#B7E4D0" android:textSize="14sp"/>
  <TextView android:id="@+id/widget_weight" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="سجّل وزنك" android:textColor="#FFFFFF" android:textSize="22sp"/>
  <TextView android:id="@+id/widget_detail" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="افتح التطبيق للبدء" android:textColor="#FFFFFF" android:textSize="13sp"/>
+ <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+   <Button android:id="@+id/widget_log" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+     android:text="تسجيل الوزن" android:textSize="13sp" android:textColor="#17483B"/>
+   <Button android:id="@+id/widget_open" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+     android:text="فتح التطبيق" android:textSize="13sp" android:textColor="#17483B"/>
+ </LinearLayout>
 </LinearLayout>

@@ -16,7 +16,7 @@ function latest(){return Object.entries(state.days).filter(([,d])=>n(d.weight)>0
 function plan(){return WM.plan({...state.settings,weight:n(latest())})}
 const field=(name,label,value='',type='number',attrs='')=>'<label>'+label+'<input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+attrs+'></label>';
 const select=(name,label,opts,value)=>'<label>'+label+'<select name="'+name+'">'+opts.map(([k,v])=>'<option value="'+esc(k)+'" '+(String(value)===String(k)?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>';
-const btn=(label,action,cls='')=>'<button class="'+cls+'" onclick="'+action+'">'+label+'</button>';
+const btn=(label,action,cls='')=>'<button type="button" class="'+cls+'" onclick="'+action+'">'+label+'</button>';
 const tile=(label,val)=>'<div class="tile">'+label+'<b>'+esc(val)+'</b></div>';
 function go(p){page=p;query='';render();window.scrollTo(0,0)}
 function goBack(){if(['picker','settings','food','progress'].includes(page)){go('today');return true}return false}
@@ -70,7 +70,7 @@ function todayPage(){
   field('waist','الخصر (سم)',d.waist,'number','min="30" max="250" step="0.1"')+
   field('water','الماء (لتر)',d.water,'number','min="0" max="15" step="0.1"')+
   field('sleep','النوم (ساعة)',d.sleep,'number','min="0" max="24" step="0.5"')+
-  '</div><button>حفظ القياسات</button></form><hr><form onsubmit="addActivity(event)">'+select('type','النشاط',Object.keys(types).map(x=>[x,x]),'مشي متوسط')+field('minutes','الدقائق المنفذة',10,'number','required min="1" max="600"')+'<button>تسجيل النشاط</button></form>'+d.activities.map((a,i)=>'<div class="row line"><span>'+esc(a.type)+' · '+n(a.minutes)+' دقيقة</span>'+btn('حذف','removeActivity('+i+')','danger')+'</div>').join('')+'</div>';
+  '</div><p class="muted">الوزن وحده يكفي. باقي القياسات اختيارية.</p><button type="button" onclick="saveWeight(this.form)">حفظ الوزن فقط</button> <button>حفظ القياسات</button></form><hr><form onsubmit="addActivity(event)">'+select('type','النشاط',Object.keys(types).map(x=>[x,x]),'مشي متوسط')+field('minutes','الدقائق المنفذة',10,'number','required min="1" max="600"')+'<button>تسجيل النشاط</button></form>'+d.activities.map((a,i)=>'<div class="row line"><span>'+esc(a.type)+' · '+n(a.minutes)+' دقيقة</span>'+btn('حذف','removeActivity('+i+')','danger')+'</div>').join('')+'</div>';
 }
 function used(d){return n(d.weight)>0||d.meals.some(m=>m.items.length)||d.activities.length>0}
 function getStreak(){let k=new Date(),count=0;if(!state.days[dateKey(k)]||!used(state.days[dateKey(k)]))k.setDate(k.getDate()-1);while(state.days[dateKey(k)]&&used(state.days[dateKey(k)])){count++;k.setDate(k.getDate()-1)}return count}
@@ -105,3 +105,53 @@ function receiveBackup(raw){
   }catch(e){alert('ملف النسخة غير صالح')}
 }
 render();
+function notice(message) {
+  const el=document.createElement('p');
+  el.className='badge';el.setAttribute('role','status');el.textContent=message;
+  app.prepend(el);
+  setTimeout(()=>el.remove(),4000);
+}
+function openWeight() {
+  if (!ready()) { go('settings');return; }
+  selected=today();go('today');
+  const input=app.querySelector('input[name="weight"]');
+  if(input){input.scrollIntoView({block:'center'});input.focus();}
+}
+function saveWeight(form) {
+  const input=form.elements.namedItem('weight');
+  if(!input.value || !input.reportValidity()){input.focus();return;}
+  day().weight=input.value;save();render();notice('تم حفظ الوزن');
+}
+function saveDay(e) {
+  e.preventDefault();
+  const values=Object.fromEntries(new FormData(e.target));
+  if(!Object.values(values).some(v=>v!=='')){notice('أدخل قياساً واحداً على الأقل');return;}
+  Object.assign(day(),values);save();render();notice('تم حفظ القياسات');
+}
+function foodPage() {
+  app.innerHTML='<div class="card"><h2>مكتبة الأطعمة</h2><p>القيم لكل 100 جم. يمكنك تعديل أي صنف.</p><input placeholder="بحث" oninput="filterEditFood(this.value)"><div id="editResults"></div></div><form class="card" onsubmit="newFood(event)"><h2>إضافة صنف</h2>'+field('name','الاسم','','text','required maxlength="80"')+field('cal','السعرات','','number','required min="0" max="900" step="any"')+field('p','البروتين','','number','min="0" max="100" step="any"')+'<button>حفظ الصنف</button></form>';
+  filterEditFood('');
+}
+function filterEditFood(q) {
+  document.querySelector('#editResults').innerHTML=state.foods.map((f,i)=>[f,i]).filter(([f])=>f.name.includes(q.trim())).map(([f,i])=>'<div class="row line"><span>'+esc(f.name)+' · '+rnd(f.cal)+' سعرة</span>'+btn('تعديل','editFoodPage('+i+')','secondary')+'</div>').join('');
+}
+function editFoodPage(i) {
+  const f=state.foods[i];
+  app.innerHTML='<form class="card" onsubmit="commitEditFood(event,'+i+')"><h2>تعديل الصنف</h2>'+field('name','الاسم',f.name,'text','required maxlength="80"')+field('cal','السعرات لكل 100 جم',f.cal,'number','required min="0" max="900" step="any"')+field('p','البروتين لكل 100 جم',f.p,'number','required min="0" max="100" step="any"')+'<p class="muted">التعديل يطبق على التسجيلات الجديدة.</p><button>حفظ التعديل</button> '+btn('إلغاء',"go('food')",'secondary')+'</form>';
+}
+function commitEditFood(e,i) {
+  e.preventDefault();const v=Object.fromEntries(new FormData(e.target));
+  Object.assign(state.foods[i],{name:v.name.trim(),cal:n(v.cal),p:n(v.p)});
+  save();go('food');notice('تم تعديل الصنف');
+}
+function progressPage() {
+  const r=WM.weightTrend(state.days),p=plan(),s=state.settings;
+  const last=r.at(-1), first=r[0], w=n(latest()), bmi=w/(n(s.height)/100)**2;
+  const vals=r.map(x=>x.average),lo=Math.min(...vals)-1,hi=Math.max(...vals)+1;
+  const pts=r.map((x,i)=>[15+i*290/Math.max(1,r.length-1),135-(x.average-lo)/(hi-lo)*115]);
+  const chart=r.length?'<svg viewBox="0 0 320 155" role="img" aria-label="اتجاه الوزن"><polyline fill="none" stroke="#27865b" stroke-width="3" points="'+pts.map(x=>x.join(',')).join(' ')+'"/>'+pts.map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="3" fill="#27865b"/>').join('')+'</svg>':'<p>سجّل وزنك لتظهر قراءاتك هنا.</p>';
+  app.innerHTML='<div class="hero"><h1>رحلتي</h1><p>هنا تشوف تغير وزنك بمرور الوقت.</p></div><div class="card"><h2>الوزن الحالي</h2><div class="grid">'+tile('آخر وزن',w+' كجم')+tile('الهدف',s.target?s.target+' كجم':'معدل أسبوعي')+'</div><button onclick="openWeight()">تسجيل الوزن</button></div>'+
+  '<div class="card"><h2>اتجاه الوزن</h2>'+chart+'<p class="muted">الخط يوضح متوسط قراءات آخر 7 أيام المتاحة. تغير الوزن اليومي طبيعي.</p>'+ (last&&first?'<p>التغير بين أول وآخر متوسط · '+(last.average-first.average).toFixed(1)+' كجم</p>':'')+'</div>'+
+  '<div class="card"><h2>شرح المؤشرات</h2><p><b>مؤشر كتلة الجسم</b> · '+bmi.toFixed(1)+' — نسبة تقديرية بين الوزن والطول.</p><p><b>حرق الراحة</b> · '+rnd(p.bmr)+' سعرة يومياً — تقدير الطاقة التي يحتاجها الجسم في الراحة.</p><p><b>الاحتياج اليومي</b> · '+rnd(p.tdee)+' سعرة — تقدير الطاقة مع نشاطك المعتاد.</p><p class="muted">هذه تقديرات للمساعدة في التخطيط.</p></div>'+
+  '<div class="card"><h2>القراءات السابقة</h2>'+r.slice().reverse().map(x=>'<div class="line">'+esc(x.date)+' · '+x.weight+' كجم</div>').join('')+'</div>';
+}
