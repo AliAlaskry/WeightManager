@@ -29,8 +29,8 @@ public class WeightWidget extends AppWidgetProvider {
                 if (dayToday != null) {
                     org.json.JSONArray meals = dayToday.optJSONArray("meals"), foods = state.optJSONArray("foods");
                     for (int j = 0; meals != null && j < meals.length(); j++) {
-                        JSONObject m = meals.optJSONObject(j);
-                        org.json.JSONArray items = m == null ? null : m.optJSONArray("items");
+                        JSONObject meal = meals.optJSONObject(j);
+                        org.json.JSONArray items = meal == null ? null : meal.optJSONArray("items");
                         for (int k = 0; items != null && k < items.length(); k++) {
                             JSONObject item = items.optJSONObject(k);
                             if (item == null) continue;
