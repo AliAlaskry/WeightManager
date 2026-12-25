@@ -1,102 +1,118 @@
 const app=document.querySelector('#app'),nav=document.querySelector('#nav');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const n=v=>Number(v)||0, rnd=Math.round;
+const fmt=v=>rnd(n(v)).toLocaleString('ar-EG');
+const decimal=v=>n(v).toFixed(1);
 const dateKey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const today=()=>dateKey(new Date());
 const fresh=()=>({version:2,settings:{},foods:[...base,...extra],days:{}});
 let state;try{state=JSON.parse(Native.read())||fresh()}catch(e){state=fresh()}
-let page='today', selected=today(), meal=0, query='';
+let page='today',selected=today(),meal=0,editIndex=-1,editActivity=-1;
 const blank=()=>({meals:mealTypes.map(name=>({name,items:[]})),activities:[],weight:'',waist:'',water:'',sleep:''});
 const day=()=>state.days[selected]??(state.days[selected]=blank());
 const ready=()=>!!WM.plan(state.settings);
-function save(){
-  const p=plan();if(p){state.widgetGoal=p.calories;const d=state.days[today()];
-    const t=d?dailyNumbers(d):null;
-    state.widgetSummary={date:today(),goal:p.calories,proteinGoal:p.protein,cal:t?.calories||0,
-      protein:t?.protein||0,minutes:t?.minutes||0,km:t?.km||0,water:n(d?.water),sleep:n(d?.sleep),
-      exercise:t?.exercise||0,balance:t?.balance??-p.bmr*1.2};
-  }
-  const ok=Native.write(JSON.stringify(state));if(!ok)alert('تعذر الحفظ المحلي. صدّر نسخة احتياطية.');return ok
-}
 function food(id){return state.foods.find(f=>f.id===id)}
-function total(d){let calories=0,protein=0;for(const m of d.meals)for(const i of m.items){let f=i.snapshot||food(i.id);if(f){calories+=n(i.g)*n(f.cal)/100;protein+=n(i.g)*n(f.p)/100}}return {calories,protein,minutes:d.activities.reduce((a,b)=>a+n(b.minutes),0)}}
 function latest(){return Object.entries(state.days).filter(([,d])=>n(d.weight)>0).sort(([a],[b])=>b.localeCompare(a))[0]?.[1].weight||state.settings.weight}
-function plan(){return WM.plan({...state.settings,weight:n(latest())})}
+function plan(){
+  const settings={...state.settings,weight:n(latest())},usual=WM.plan(settings);
+  if(!usual)return null;
+  const baseline=WM.plan({...settings,activity:1.2});
+  return {...usual,calories:baseline.calories,estimatedRate:baseline.estimatedRate};
+}
+function total(d){let calories=0,protein=0;for(const m of d.meals)for(const i of m.items){const f=i.snapshot||food(i.id);if(f){calories+=n(i.g)*n(f.cal)/100;protein+=n(i.g)*n(f.p)/100}}return {calories,protein}}
+function save(){
+  const p=plan();if(p){const d=state.days[today()],t=d?dailyNumbers(d):null;state.widgetGoal=t?.adjusted??p.calories;
+    state.widgetSummary={date:today(),goal:state.widgetGoal,proteinGoal:p.protein,cal:t?.calories||0,protein:t?.protein||0,
+      minutes:t?.minutes||0,km:t?.km||0,water:n(d?.water),sleep:n(d?.sleep),exercise:t?.exercise||0,balance:t?.balance??-p.bmr*1.2}}
+  const ok=Native.write(JSON.stringify(state));if(!ok)notice('تعذر الحفظ المحلي. صدّر نسخة احتياطية.');return ok
+}
 const field=(name,label,value='',type='number',attrs='')=>'<label>'+label+'<input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+attrs+'></label>';
-const select=(name,label,opts,value)=>'<label>'+label+'<select name="'+name+'">'+opts.map(([k,v])=>'<option value="'+esc(k)+'" '+(String(value)===String(k)?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>';
-const btn=(label,action,cls='')=>'<button type="button" class="'+cls+'" onclick="'+action+'">'+label+'</button>';
-const tile=(label,val)=>'<div class="tile">'+label+'<b>'+esc(val)+'</b></div>';
-function go(p){page=p;query='';render();window.scrollTo(0,0)}
-function goBack(){if(['picker','settings','food','progress'].includes(page)){go('today');return true}return false}
+const select=(name,label,opts,value)=>'<label>'+label+'<select name="'+name+'">'+opts.map(([k,v])=>'<option value="'+esc(k)+'" '+(String(k)===String(value)?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>';
+const btn=(label,action,cls='secondary')=>'<button type="button" class="'+cls+'" onclick="'+action+'">'+label+'</button>';
+const tile=(label,val)=>'<div class="tile"><small>'+label+'</small><b>'+esc(val)+'</b></div>';
+const icons={
+  today:'M3 10 12 3 21 10 V21 H15 V14 H9 V21 H3Z',
+  progress:'M3 20 H21 M5 16 10 11 14 14 20 5',
+  food:'M5 3 V9 Q5 12 8 12 V21 M9 3 V9 M14 3 V21 M14 3 Q21 5 19 12 H14',
+  settings:'M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 M12 8 A4 4 0 1 0 12 16 A4 4 0 1 0 12 8'
+};
+function icon(name){return '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[name]+'"/></svg>'}
+function closeSheet(){const d=document.querySelector('#sheet');if(d?.open)d.close()}
+function sheet(title,body){const d=document.querySelector('#sheet');document.querySelector('#sheetBody').innerHTML=
+  '<div class="sheetHead"><h2>'+esc(title)+'</h2>'+btn('إغلاق','closeSheet()','quiet')+'</div>'+body;
+  if(!d.open)d.showModal();return d}
+let toastTimer;
+function notice(message){let el=document.querySelector('.toast');if(!el){el=document.createElement('div');el.className='toast';el.setAttribute('role','status');document.body.append(el)}
+  el.textContent=message;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.remove(),3000)}
+function go(p){closeSheet();page=p;render();window.scrollTo(0,0)}
+function goBack(){const d=document.querySelector('#sheet');if(d?.open){closeSheet();return true}
+  if(page!=='today'&&page!=='setup'){go('today');return true}return false}
 function render(){
-  if(!ready()&&page!=='settings')page='setup';
-  nav.hidden=page==='setup';nav.style.display=page==='setup'?'none':'flex';
-  nav.innerHTML=[['today','اليوم'],['progress','رحلتي'],['food','الأطعمة'],['settings','الإعدادات']].map(([p,l])=>btn(l,"go('"+p+"')",page===p?'active':'')).join('');
-  if(page==='setup'||page==='settings')return settingsPage();
-  if(page==='today')return todayPage();
-  if(page==='picker')return pickerPage();
-  if(page==='progress')return progressPage();
-  if(page==='food')return foodPage();
+  closeSheet();if(!ready()&&page!=='settings')page='setup';
+  nav.style.display=page==='setup'?'none':'flex';
+  nav.innerHTML=[['today','يومي'],['progress','رحلتي'],['food','الأطعمة'],['settings','الإعدادات']].map(([p,l])=>
+    '<button type="button" '+(page===p?'aria-current="page"':'')+' class="'+(page===p?'active':'')+'" onclick="go(\''+p+'\')">'+icon(p)+'<span>'+l+'</span></button>').join('');
+  if(page==='setup'||page==='settings')settingsPage();
+  else if(page==='today')todayPage();
+  else if(page==='progress')progressPage();
+  else if(page==='food')foodPage();
 }
 function settingsPage(){
-  let s=state.settings;
-  app.innerHTML='<div class="hero"><small>رفيق الوزن</small><h1>'+(ready()?'إعداداتك':'لنبدأ رحلتك')+'</h1><p>خطوة قصيرة لبناء توصيات تناسب يومك.</p></div>'+
-  '<form class="card" onsubmit="submitSettings(event)"><h2>المعلومات الشخصية</h2><div class="grid">'+
+  const s=state.settings,setup=!ready();
+  app.innerHTML='<div class="pageTitle"><small>رفيق الوزن</small><h1>'+(setup?'لنبدأ رحلتك':'الإعدادات')+'</h1></div>'+
+  '<form class="card" onsubmit="submitSettings(event)"><h2>الملف الشخصي</h2><div class="grid">'+
   field('age','العمر',s.age||24,'number','required min="18" max="100"')+
   select('sex','الجنس لأغراض التقدير',[['','اختر'],['male','ذكر'],['female','أنثى']],s.sex)+
   field('height','الطول (سم)',s.height||174,'number','required min="100" max="230"')+
   field('weight','الوزن الابتدائي (كجم)',s.weight,'number','required min="30" max="350" step="0.1"')+
   select('work','طبيعة العمل',[['desk','مكتبي'],['mixed','مختلط'],['active','بدني']],s.work||'desk')+
   select('activity','النشاط المعتاد',[['1.2','قليل'],['1.375','خفيف'],['1.55','متوسط'],['1.725','مرتفع']],s.activity||1.2)+
-  '</div><h2>هدف الوزن</h2><div class="grid">'+
+  '</div><hr><h2>هدف الوزن</h2><div class="grid">'+
   field('target','الوزن المستهدف (اختياري)',s.target,'number','min="30" max="350" step="0.1"')+
-  field('rate','النزول أسبوعياً (كجم، اختياري)',s.rate||0.3,'number','min="0.1" max="0.75" step="0.05"')+
-  field('waist','محيط الخصر الأولي (اختياري)',s.waist,'number','min="30" max="250" step="0.1"')+
-  '</div><p class="muted">نقترح نزولاً تدريجياً بمعدل 0.3 كجم أسبوعياً. يمكنك تعديل الهدف لاحقاً.</p><button>حفظ ومتابعة</button></form>'+
-  (ready()?'<div class="card"><h2>البيانات المحلية</h2><div class="row">'+btn('تصدير JSON','Native.exportJson(JSON.stringify(state))')+btn('استيراد JSON','Native.importJson()','secondary')+'</div><small>الاستيراد يستبدل البيانات بعد التأكيد.</small></div>':'<div class="card">'+btn('استيراد نسخة سابقة','Native.importJson()','secondary')+'</div>');
+  field('rate','النزول أسبوعياً (كجم)',s.rate||0.3,'number','min="0.1" max="0.75" step="0.05"')+
+  field('waist','الخصر الأولي (اختياري)',s.waist,'number','min="30" max="250" step="0.1"')+
+  '</div><p class="muted">هدف الطعام يبدأ من تقدير يوم قليل الحركة، وتضاف الحركة المسجلة مرة واحدة. النشاط المعتاد يظهر في تفاصيل الاحتياج برحلتك.</p><button>'+(setup?'بدء الرحلة':'حفظ التغييرات')+'</button></form>'+
+  (setup?'<div class="card">'+btn('استيراد نسخة سابقة','Native.importJson()')+'</div>':
+  '<div class="card"><h2>البيانات والتطبيق</h2><div class="actions">'+btn('تصدير JSON','Native.exportJson(JSON.stringify(state))')+
+  btn('استيراد JSON','Native.importJson()')+btn('إضافة الودجت','pinWidget()')+'</div><small>الاستيراد يستبدل البيانات بعد التأكيد.</small></div>');
 }
 function submitSettings(e){
-  e.preventDefault();let f=Object.fromEntries(new FormData(e.target));
+  e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
   for(const k of ['age','height','weight','activity','rate','target','waist'])f[k]=f[k]===''?null:Number(f[k]);
-  if(!f.sex)return alert('اختر الجنس لإكمال التقدير');
-  f.rate=f.rate||0.3;
-  if(!WM.plan(f))return alert('راجع البيانات ومعدل النزول');
-  state.settings={...state.settings,...f};save();go('today');
+  if(!f.sex){notice('اختر الجنس لإكمال التقدير');return}
+  f.rate=f.rate||0.3;if(!WM.plan(f)){notice('راجع البيانات ومعدل النزول');return}
+  state.settings={...state.settings,...f};if(save()){go('today');notice('تم حفظ الإعدادات')}
 }
-function pickerPage(){app.innerHTML='<div class="card"><h2>اختيار الطعام</h2><input placeholder="ابحث عن صنف" oninput="filterFood(this.value)"><div id="results"></div></div>';filterFood('')}
-function filterFood(q){document.querySelector('#results').innerHTML=state.foods.map((f,i)=>[f,i]).filter(([f])=>f.name.includes(q.trim())).map(([f,i])=>'<div class="row line"><span>'+esc(f.name)+'<small> · '+rnd(f.cal)+' سعرة / 100 جم</small></span>'+btn('اختيار','pickFood('+i+')','secondary')+'</div>').join('')}
-function pickFood(i){let f=state.foods[i],old=editIndex>=0?day().meals[meal].items[editIndex]:null;app.innerHTML='<form class="card" onsubmit="commitFood(event,'+i+')"><h2>'+esc(f.name)+'</h2>'+field('g','الكمية بالجرام',old?.g||f.portion||100,'number','required min="1" max="5000"')+'<button>'+(old?'تحديث الطعام':'إضافة للوجبة')+'</button></form>'}
-function commitFood(e,i){e.preventDefault();let f=state.foods[i];recordFood(f,n(new FormData(e.target).get('g')))}
-function newFood(e){e.preventDefault();let f=Object.fromEntries(new FormData(e.target));state.foods.push({id:'u'+Date.now(),name:f.name,cal:n(f.cal),p:n(f.p)});save();render()}
+function filterFood(q,library=false){
+  const el=document.querySelector(library?'#editResults':'#results');if(!el)return;
+  el.innerHTML=state.foods.map((f,i)=>[f,i]).filter(([f])=>f.name.includes(q.trim())).map(([f,i])=>
+    '<div class="listRow"><div><b>'+esc(f.name)+'</b><small>'+fmt(f.cal)+' سعرة · '+esc(f.p)+' جم بروتين / 100 جم</small></div>'+
+    (library?'<details class="menu"><summary aria-label="إجراءات الصنف">⋮</summary><div>'+btn('تعديل','editFoodPage('+i+')')+btn('حذف','deleteFood('+i+')','danger')+'</div></details>':
+      btn('اختيار','pickFood('+i+')'))+'</div>').join('')||'<p class="muted">لا توجد نتائج.</p>';
+}
+function foodPage(){
+  app.innerHTML='<div class="pageTitle"><h1>مكتبة الأطعمة</h1></div><div class="card"><input aria-label="بحث" placeholder="ابحث عن صنف..." oninput="filterFood(this.value,true)"><div id="editResults"></div></div>'+
+    '<div class="floatingAction">'+btn('+ إضافة صنف','editFoodPage(-1)','primary')+'</div>';
+  filterFood('',true);
+}
+function editFoodPage(i){
+  const f=state.foods[i]||{name:'',cal:'',p:''};
+  sheet(i<0?'إضافة صنف':'تعديل الصنف','<form onsubmit="commitEditFood(event,'+i+')">'+
+    field('name','الاسم',f.name,'text','required maxlength="80"')+field('cal','السعرات لكل 100 جم',f.cal,'number','required min="0" max="900" step="any"')+
+    field('p','البروتين لكل 100 جم',f.p,'number','min="0" max="100" step="any"')+
+    '<p class="muted">تظل الوجبات السابقة محفوظة بقيمها وقت التسجيل.</p><button>حفظ الصنف</button></form>');
+}
+function commitEditFood(e,i){
+  e.preventDefault();const v=Object.fromEntries(new FormData(e.target)),f={name:v.name.trim(),cal:n(v.cal),p:n(v.p)};
+  if(!f.name)return;if(i<0)state.foods.push({...f,id:'u'+Date.now()});else Object.assign(state.foods[i],f);
+  if(save()){render();notice('تم حفظ الصنف')}
+}
 function receiveBackup(raw){
   try{
     let x=JSON.parse(raw);
     if(!x.settings||!Array.isArray(x.foods)||!x.days||typeof x.days!=='object'||!x.foods.every(f=>typeof f.id==='string'&&typeof f.name==='string'&&Number.isFinite(f.cal)&&Number.isFinite(f.p))||!Object.values(x.days).every(d=>Array.isArray(d.meals)&&d.meals.every(m=>Array.isArray(m.items))&&Array.isArray(d.activities)))throw Error();
-    x=WM.migrate(x);
-    if(!confirm('استبدال البيانات الحالية بالنسخة المستوردة؟'))return;
+    x=WM.migrate(x);if(!confirm('استبدال البيانات الحالية بالنسخة المستوردة؟'))return;
     if(!x.settings.weight)x.settings.weight=x.settings.start;
-    state=x;save();go(ready()?'today':'settings');
-  }catch(e){alert('ملف النسخة غير صالح')}
-}
-function notice(message) {
-  const el=document.createElement('p');
-  el.className='badge';el.setAttribute('role','status');el.textContent=message;
-  app.prepend(el);
-  setTimeout(()=>el.remove(),4000);
-}
-function foodPage() {
-  app.innerHTML='<div class="card"><h2>مكتبة الأطعمة</h2><p>القيم لكل 100 جم. يمكنك تعديل أي صنف.</p><input placeholder="بحث" oninput="filterEditFood(this.value)"><div id="editResults"></div></div><form class="card" onsubmit="newFood(event)"><h2>إضافة صنف</h2>'+field('name','الاسم','','text','required maxlength="80"')+field('cal','السعرات','','number','required min="0" max="900" step="any"')+field('p','البروتين','','number','min="0" max="100" step="any"')+'<button>حفظ الصنف</button></form>';
-  filterEditFood('');
-}
-function filterEditFood(q) {
-  document.querySelector('#editResults').innerHTML=state.foods.map((f,i)=>[f,i]).filter(([f])=>f.name.includes(q.trim())).map(([f,i])=>'<div class="row line"><span>'+esc(f.name)+' · '+rnd(f.cal)+' سعرة</span>'+btn('تعديل','editFoodPage('+i+')','secondary')+'</div>').join('');
-}
-function editFoodPage(i) {
-  const f=state.foods[i];
-  app.innerHTML='<form class="card" onsubmit="commitEditFood(event,'+i+')"><h2>تعديل الصنف</h2>'+field('name','الاسم',f.name,'text','required maxlength="80"')+field('cal','السعرات لكل 100 جم',f.cal,'number','required min="0" max="900" step="any"')+field('p','البروتين لكل 100 جم',f.p,'number','required min="0" max="100" step="any"')+'<p class="muted">التعديل يطبق على التسجيلات الجديدة.</p><button>حفظ التعديل</button> '+btn('حذف الصنف','deleteFood('+i+')','danger')+' '+btn('إلغاء',"go('food')",'secondary')+'</form>';
-}
-function commitEditFood(e,i) {
-  e.preventDefault();const v=Object.fromEntries(new FormData(e.target));
-  Object.assign(state.foods[i],{name:v.name.trim(),cal:n(v.cal),p:n(v.p)});
-  save();go('food');notice('تم تعديل الصنف');
+    state=x;if(save())go(ready()?'today':'settings');
+  }catch(e){notice('ملف النسخة غير صالح')}
 }
