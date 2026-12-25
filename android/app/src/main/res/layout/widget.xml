@@ -1,32 +1,27 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
  android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
- android:layoutDirection="rtl" android:padding="9dp" android:background="@drawable/widget_panel">
+ android:layoutDirection="rtl" android:padding="10dp" android:background="@drawable/widget_panel">
  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
    android:orientation="horizontal" android:gravity="center_vertical">
-   <ImageView android:layout_width="32dp" android:layout_height="32dp" android:src="@drawable/app_icon"
-     android:contentDescription="@null"/>
+   <ImageView android:layout_width="34dp" android:layout_height="34dp" android:src="@drawable/app_icon" android:contentDescription="@null"/>
    <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
      android:paddingStart="8dp" android:text="رفيق الوزن" android:textColor="#D9EFDE" android:textSize="14sp"/>
-   <TextView android:id="@+id/widget_weight" android:layout_width="wrap_content" android:layout_height="wrap_content"
-     android:text="سجّل وزنك" android:textColor="#FFFFFF" android:textSize="20sp" android:textStyle="bold"/>
+   <TextView android:id="@+id/widget_level" android:layout_width="wrap_content" android:layout_height="wrap_content"
+     android:textColor="#F6D58E" android:textSize="20sp" android:textStyle="bold"/>
  </LinearLayout>
- <TextView android:id="@+id/widget_detail" android:layout_width="match_parent" android:layout_height="wrap_content"
-   android:text="آخر قياس" android:textColor="#B7E4D0" android:textSize="11sp"/>
- <TextView android:id="@+id/widget_net" android:layout_width="match_parent" android:layout_height="wrap_content"
-   android:text="صافي الطاقة" android:textColor="#FFFFFF" android:textSize="17sp" android:textStyle="bold"/>
- <TextView android:id="@+id/widget_energy" android:layout_width="match_parent" android:layout_height="wrap_content"
-   android:text="ملخص اليوم" android:textColor="#D9EFDE" android:textSize="13sp"/>
+ <TextView android:id="@+id/widget_streak" android:layout_width="match_parent" android:layout_height="wrap_content"
+   android:textColor="#FFFFFF" android:textSize="23sp" android:textStyle="bold"/>
+ <TextView android:id="@+id/widget_message" android:layout_width="match_parent" android:layout_height="wrap_content"
+   android:textColor="#D9EFDE" android:textSize="14sp"/>
  <ProgressBar android:id="@+id/widget_progress" style="?android:attr/progressBarStyleHorizontal"
-   android:layout_width="match_parent" android:layout_height="8dp" android:layout_marginTop="4dp"
-   android:layout_marginBottom="4dp" android:progressDrawable="@drawable/widget_progress" android:progressTint="#8DD7A4" android:max="100"/>
- <TextView android:id="@+id/widget_goal" android:layout_width="match_parent" android:layout_height="wrap_content"
-   android:textColor="#B7E4D0" android:textSize="12sp" android:textStyle="bold"/>
- <TextView android:id="@+id/widget_stats" android:layout_width="match_parent" android:layout_height="wrap_content"
-   android:text="الحركة والماء والنوم" android:textColor="#D9EFDE" android:textSize="12sp"/>
+   android:layout_width="match_parent" android:layout_height="9dp" android:layout_marginTop="5dp"
+   android:progressDrawable="@drawable/widget_progress" android:progressTint="#F6D58E" android:max="200"/>
+ <TextView android:id="@+id/widget_xp" android:layout_width="match_parent" android:layout_height="wrap_content"
+   android:textColor="#D9EFDE" android:textSize="12sp"/>
  <TextView android:id="@+id/widget_coach" android:layout_width="match_parent" android:layout_height="wrap_content"
-   android:minHeight="34dp" android:gravity="center_vertical" android:paddingStart="9dp" android:paddingEnd="9dp"
-   android:background="@drawable/widget_button" android:text="✦ سجل وجبة" android:textColor="#17483B"
-   android:textSize="14sp" android:textStyle="bold" android:layout_marginTop="4dp"/>
+   android:minHeight="36dp" android:gravity="center_vertical" android:paddingStart="9dp" android:paddingEnd="9dp"
+   android:background="@drawable/widget_button" android:textColor="#17483B" android:textSize="14sp"
+   android:textStyle="bold" android:layout_marginTop="4dp"/>
  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
    <Button style="@style/WidgetAction" android:id="@+id/widget_log" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="الوزن"/>
    <Button style="@style/WidgetAction" android:id="@+id/widget_food" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="الطعام"/>

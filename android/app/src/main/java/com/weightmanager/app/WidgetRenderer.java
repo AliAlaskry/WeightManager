@@ -16,23 +16,18 @@ final class WidgetRenderer {
 
     static RemoteViews render(Context context, WidgetSummary summary, Bundle options) {
         RemoteViews view = new RemoteViews(context.getPackageName(), R.layout.widget);
-        view.setTextViewText(R.id.widget_weight, summary.weight);
-        view.setTextViewText(R.id.widget_detail, summary.detail);
-        view.setTextViewText(R.id.widget_net, summary.net);
-        view.setTextColor(R.id.widget_net, summary.surplus ? 0xffefbc78 : 0xffffffff);
-        view.setTextViewText(R.id.widget_energy, summary.energy);
-        view.setTextViewText(R.id.widget_stats, summary.stats);
-        view.setTextViewText(R.id.widget_goal, summary.goal);
-        view.setTextViewText(R.id.widget_coach, "✦  " + summary.coach + "  ‹");
+        view.setTextViewText(R.id.widget_level, "مستوى " + summary.level);
+        view.setTextViewText(R.id.widget_streak, summary.current ? "🔥  " + summary.streak + " يوم استمرارية" : "رحلتك مستمرة");
+        view.setTextViewText(R.id.widget_message, summary.message);
+        view.setTextViewText(R.id.widget_xp, summary.remaining + " XP للمستوى التالي · أفضل استمرارية " + summary.best);
+        view.setTextViewText(R.id.widget_coach, "✦  " + summary.action + "  ‹");
         Intent suggestion = new Intent(context, MainActivity.class)
             .setAction("com.weightmanager.app.WIDGET_" + summary.route)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         view.setOnClickPendingIntent(R.id.widget_coach, pending(context, 20, suggestion));
-        view.setProgressBar(R.id.widget_progress, 100, summary.progress, false);
+        view.setProgressBar(R.id.widget_progress, 200, summary.progress, false);
         int height = options == null ? 300 : options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 300);
-        boolean compact = height < 310;
-        view.setViewVisibility(R.id.widget_detail, compact ? View.GONE : View.VISIBLE);
-        view.setViewVisibility(R.id.widget_stats, compact ? View.GONE : View.VISIBLE);
+        view.setViewVisibility(R.id.widget_message, height < 285 ? View.GONE : View.VISIBLE);
         view.setViewVisibility(R.id.widget_progress, summary.available ? View.VISIBLE : View.GONE);
         for (int i = 0; i < BUTTONS.length; i++) {
             Intent intent = new Intent(context, MainActivity.class)

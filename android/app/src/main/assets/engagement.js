@@ -13,13 +13,11 @@ function engagementStats(){
   const dates=Object.keys(state.days).filter(k=>k<=today()&&goalStatus(state.days[k])==='achieved').sort();
   let streak=0;const d=new Date(today()+'T12:00:00');
   const current=goalStatus(state.days[today()]);
-  if(!dates.includes(dateKey(d))){
-    if(['over','review'].includes(current))return {days:dates.length,streak:0,points:dates.length*10,level:Math.floor(dates.length/7)+1};
-    d.setDate(d.getDate()-1);
-  }
-  const set=new Set(dates);while(set.has(dateKey(d))){streak++;d.setDate(d.getDate()-1)}
-  const points=dates.length*10;
-  return {days:dates.length,streak,points,level:Math.floor(dates.length/7)+1};
+  if(!dates.includes(dateKey(d)))d.setDate(d.getDate()-1);
+  const set=new Set(dates);
+  if(!['over','review'].includes(current))while(set.has(dateKey(d))){streak++;d.setDate(d.getDate()-1)}
+  const points=dates.length*goalXp+habitXpTotal();
+  return {days:dates.length,streak,points,level:Math.floor(points/levelXp)+1};
 }
 function bestGoalStreak(){
   const dates=Object.keys(state.days).filter(k=>k<=today()&&goalStatus(state.days[k])==='achieved').sort();
@@ -31,12 +29,12 @@ function bestGoalStreak(){
   return best;
 }
 function personalLevelCard(){
-  const s=engagementStats(),best=bestGoalStreak(),remaining=7-s.days%7;
+  const s=engagementStats(),best=bestGoalStreak(),remaining=levelXp-s.points%levelXp;
   return '<section class="coachCard motivationHero"><div class="coachSpark" aria-hidden="true">🔥</div><div><small>تحديك الشخصي</small>'+
-    '<h2>'+fmt(s.streak)+' يوم استمرارية</h2><p>المستوى '+fmt(s.level)+' · '+fmt(s.points)+' نقطة</p></div>'+
+    '<h2>'+fmt(s.streak)+' يوم استمرارية</h2><p>المستوى '+fmt(s.level)+' · '+fmt(s.points)+' XP</p></div>'+
     '<div class="coachFoot"><span>أفضل استمرارية '+fmt(best)+' يوم</span><span>'+fmt(s.days)+' يوم هدف محقق</span></div>'+
-    '<div class="levelTrack"><i style="width:'+(s.days%7/7*100)+'%"></i></div>'+
-    '<small class="levelHint">متبقٍ '+fmt(remaining)+' يوم هدف للمستوى التالي</small></section>';
+    '<div class="levelTrack"><i style="width:'+(s.points%levelXp/levelXp*100)+'%"></i></div>'+
+    '<small class="levelHint">متبقٍ '+fmt(remaining)+' XP للمستوى التالي</small></section>';
 }
 function todayCoachNote(d){
   const c=coachFor(d,returningToLog());
@@ -108,7 +106,7 @@ function calendarCard(){
       ' aria-label="'+esc(k)+' '+({achieved:'حقق الهدف',over:'أعلى من الهدف',review:'يحتاج مراجعة',pending:'غير مؤكد',empty:'بلا تسجيل',future:'يوم قادم'}[status])+'">'+fmt(i)+'</button>';
   }
   return '<section class="card"><div class="sectionHead"><h2>تقويم الاستمرارية</h2></div><div class="calendarHead">'+
-    btn('‹','shiftMonth(-1)','quiet')+'<b>'+first.toLocaleDateString('ar-EG',{month:'long',year:'numeric'})+'</b>'+
+    btn('‹','shiftMonth(-1)','quiet')+'<b>'+first.toLocaleDateString('ar-EG-u-nu-latn',{month:'long',year:'numeric'})+'</b>'+
     btn('›','shiftMonth(1)','quiet')+'</div><div class="calendarGrid">'+
     ['س','ح','ن','ث','ر','خ','ج'].map(x=>'<small>'+x+'</small>').join('')+cells+'</div>'+
     '<div class="calendarLegend"><span><i class="achieved"></i>حقق الهدف</span><span><i class="over"></i>أعلى من الهدف</span>'+

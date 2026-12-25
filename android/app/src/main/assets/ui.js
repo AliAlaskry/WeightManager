@@ -1,7 +1,7 @@
 const app=document.querySelector('#app'),nav=document.querySelector('#nav');
-const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const n=v=>Number(v)||0, rnd=Math.round;
-const fmt=v=>rnd(n(v)).toLocaleString('ar-EG');
+const esc=v=>latinDigits(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const n=v=>Number(normalizeDigits(v))||0, rnd=Math.round;
+const fmt=v=>rnd(n(v)).toLocaleString('en-US');
 const decimal=v=>n(v).toFixed(1);
 const dateKey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const today=()=>dateKey(new Date());
@@ -26,10 +26,13 @@ function save(){
     const coach=coachFor(d),engagement=engagementStats();
     state.widgetSummary={date:today(),goal:state.widgetGoal,base:p.bmr*1.2,proteinGoal:p.protein,cal:t?.calories||0,protein:t?.protein||0,
       minutes:t?.minutes||0,km:t?.km||0,water:n(d?.water),sleep:n(d?.sleep),exercise:t?.exercise||0,balance:t?.balance??-p.bmr*1.2,
-      coach:coach.action,route:coach.route,goalStatus:goalStatus(d),streak:engagement.streak,level:engagement.level}}
+      coach:coach.action,route:coach.route,goalStatus:goalStatus(d),streak:engagement.streak,level:engagement.level,
+      xp:engagement.points,levelXp:levelXp,best:bestGoalStreak()}}
   const ok=Native.write(JSON.stringify(state));if(!ok)notice('تعذر الحفظ المحلي. صدّر نسخة احتياطية.');return ok
 }
-const field=(name,label,value='',type='number',attrs='')=>'<label>'+label+'<input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+attrs+'></label>';
+const field=(name,label,value='',type='number',attrs='')=>'<label>'+label+'<input name="'+name+'" type="'+(type==='number'?'text':type)+'" '+
+  (type==='number'?'data-number inputmode="decimal" dir="ltr" ':'')+'value="'+esc(type==='number'?normalizeDigits(value):value)+'" '+attrs+'>'+
+  (type==='number'?'<small class="fieldError" aria-live="polite"></small>':'')+'</label>';
 const select=(name,label,opts,value)=>'<label>'+label+'<select name="'+name+'">'+opts.map(([k,v])=>'<option value="'+esc(k)+'" '+(String(k)===String(value)?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>';
 const btn=(label,action,cls='secondary')=>'<button type="button" class="'+cls+'" onclick="'+action+'">'+label+'</button>';
 const tile=(label,val)=>'<div class="tile"><small>'+label+'</small><b>'+esc(val)+'</b></div>';
@@ -84,7 +87,7 @@ function submitSettings(e){
 function filterFood(q,library=false){
   const recent=document.querySelector('#recentFoods');if(!library&&recent)recent.hidden=!!q.trim();
   const el=document.querySelector(library?'#editResults':'#results');if(!el)return;
-  if(library){el.innerHTML=libraryResults(q);return}
+  if(library){el.innerHTML=libraryResults(q);syncLibraryControls();return}
   el.innerHTML=state.foods.map((f,i)=>[f,i]).filter(([f])=>f.name.includes(q.trim())).map(([f,i])=>
     '<div class="listRow"><div><b>'+esc(f.name)+'</b><small>'+fmt(f.cal)+' سعرة · '+esc(f.p)+' جم بروتين / 100 جم</small></div>'+
     (library?menuButton([['تعديل','editFoodPage',[i]],['حذف','deleteFood',[i],true]],'إجراءات الصنف'):
@@ -92,7 +95,7 @@ function filterFood(q,library=false){
 }
 function foodPage(){
   app.innerHTML='<div class="pageTitle"><h1>مكتبة الأطعمة</h1></div><div class="card"><input class="librarySearch" aria-label="بحث" placeholder="ابحث عن صنف..." oninput="filterFood(this.value,true)">'+
-    '<div class="actions">'+btn('فتح الأقسام','toggleLibrary(true)','quiet')+btn('طي الأقسام','toggleLibrary(false)','quiet')+'</div><div id="editResults"></div></div>'+
+    '<div class="actions" id="libraryActions"></div><div id="editResults"></div></div>'+
     '<div class="floatingAction">'+btn('+ إضافة صنف','editFoodPage(-1)','primary')+btn('+ قسم','editCategory(-1)')+'</div>';
   filterFood('',true);
 }

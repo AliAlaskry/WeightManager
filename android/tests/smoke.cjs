@@ -10,7 +10,7 @@ const ctx = vm.createContext({
   setTimeout() {}, clearTimeout() {}, Date, structuredClone, alert: m => {throw Error(m)}, confirm: () => true
 });
 for (const file of ['foods.js', 'domain.js', 'ui.js', 'metrics.js', 'interaction.js', 'energy-view.js',
-  'library.js','goal-streak.js','engagement.js','weekly.js','bulk.js','reminders.js','dashboard.js']) {
+  'library.js','goal-streak.js','goals.js','engagement.js','weekly.js','bulk.js','reminders.js','validation.js','dashboard.js']) {
   vm.runInContext(fs.readFileSync('android/app/src/main/assets/' + file, 'utf8'), ctx, {filename: file});
   if (file === 'domain.js') ctx.WM = ctx.window.WM;
 }
@@ -27,9 +27,9 @@ assert.equal(vm.runInContext("movementValues(60,'time','normal',105).distance",c
 assert.equal(vm.runInContext("dailyNumbers(day()).balance < 0",ctx),true);
 assert.equal(vm.runInContext("dailyNumbers(day()).adjusted===dailyNumbers(day()).target+dailyNumbers(day()).exercise",ctx),true);
 assert.equal(vm.runInContext("movementValues(4.5,'distance','normal',105).burn > 0",ctx),true);
-assert.equal(vm.runInContext('signedEnergy(-500)',ctx),'−٥٠٠');
-assert.equal(vm.runInContext('signedEnergy(200)',ctx),'+٢٠٠');
-assert.equal(vm.runInContext('signedEnergy(0)',ctx),'٠');
+assert.equal(vm.runInContext('signedEnergy(-500)',ctx),'−500');
+assert.equal(vm.runInContext('signedEnergy(200)',ctx),'+200');
+assert.equal(vm.runInContext('signedEnergy(0)',ctx),'0');
 assert.equal(vm.runInContext('computeEnergy({calories:2300,protein:90},[{burn:400,minutes:30,distance:2}],{bmr:2000,calories:2100,protein:110}).balance',ctx),-500);
 assert.equal(vm.runInContext('computeEnergy({calories:2800,protein:90},[{burn:400,minutes:30,distance:2}],{bmr:2000,calories:2100,protein:110}).balance',ctx),0);
 assert.match(vm.runInContext("menuButton([['حذف','deleteFood',[1],true]])",ctx), /aria-haspopup="menu"/);
@@ -83,4 +83,11 @@ vm.runInContext("go('food')",ctx);
 assert.match(elements['#editResults'].innerHTML,/إجراءات القسم/);
 vm.runInContext("go('settings')",ctx);
 assert.match(elements['#app'].innerHTML,/التذكيرات/);
+assert.equal(vm.runInContext("normalizeDigits('١٢٫٥')",ctx),'12.5');
+assert.equal(vm.runInContext("normalizeDigits('۱۲٫۵')",ctx),'12.5');
+const beforeXp=vm.runInContext("engagementStats().points",ctx);
+vm.runInContext("toggleHabit(0)",ctx);
+assert.equal(vm.runInContext("engagementStats().points",ctx),beforeXp+20);
+vm.runInContext("toggleHabit(0)",ctx);
+assert.equal(vm.runInContext("engagementStats().points",ctx),beforeXp);
 console.log('Android web assets smoke tests passed');

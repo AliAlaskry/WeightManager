@@ -20,7 +20,7 @@ function weeklyCard(){
     'حافظ على طريقتك الحالية، واختر حركة خفيفة تناسب وقتك إن رغبت.';
   const weight=w.weights.length>=2?'تغير القراءات بين أول وآخر قياس '+(w.weights.at(-1)-w.weights[0]>0?'+':'')+
     decimal(w.weights.at(-1)-w.weights[0])+' كجم. قد تتذبذب القراءات خلال الأسبوع.':'تحتاج قراءتين على الأقل لعرض تغير الوزن.';
-  return '<section class="card"><h2>آخر ٧ أيام</h2><div class="quickStats">'+
+  return '<section class="card"><h2>آخر 7 أيام</h2><div class="quickStats">'+
     tile('أيام حققت الهدف',fmt(w.achieved)+' / '+fmt(w.closed)+' يوم مؤكد')+
     tile('الحركة',fmt(w.minutes)+' دقيقة')+'</div><p class="muted">'+weight+'</p>'+
     '<div class="inboxMessage"><small>اقتراح واحد</small><p>'+suggestion+'</p></div></section>';
@@ -35,6 +35,6 @@ function patternsCard(){
   if(over>=2)notes.push('تجاوزت هدف الطعام في '+fmt(over)+' يوم خلال آخر أسبوعين. راجع وجبة معتادة تساعدك على التخطيط.');
   if(closed<3)notes.push('البيانات المؤكدة قليلة حتى الآن. تأكيد الطعام في نهاية اليوم يساعد على فهم النمط.');
   if(!notes.length)notes.push('لا يظهر نمط متكرر واضح في الأيام المؤكدة الأخيرة. استمر بالطريقة المناسبة لك.');
-  return '<section class="card patternsCard"><h2>نقاط تحتاج اهتمام</h2><small>من آخر ١٤ يوماً حسب سجلك</small>'+
+  return '<section class="card patternsCard"><h2>نقاط تحتاج اهتمام</h2><small>من آخر 14 يوماً حسب سجلك</small>'+
     notes.map(t=>'<p>'+esc(t)+'</p>').join('')+btn('تفاصيل رحلتي',"go('progress')",'quiet')+'</section>';
 }

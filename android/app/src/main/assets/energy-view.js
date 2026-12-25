@@ -4,6 +4,7 @@ function signedEnergy(value){
   return (rounded<0?'−':rounded>0?'+':'')+fmt(Math.abs(rounded));
 }
 function energyCard(d,t){
+  const hasFood=d.meals.some(m=>m.items.length>0);
   const net=Math.round(t.balance),state=net<0?'deficit':net>0?'surplus':'neutral';
   const meaning=net<0?'عجز تقديري · الأكل أقل من الحرق':net>0?'فائض تقديري · الأكل أكثر من الحرق':'توازن تقديري';
   const span=Math.max(1000,Math.abs(net)),width=Math.min(50,Math.abs(net)/span*50);
@@ -20,10 +21,11 @@ function energyCard(d,t){
     '<p class="muted">لا توجد أحداث مسجلة.</p>';
   return '<section class="card energy '+state+'" id="summarySection">'+
     '<div class="sectionHead"><h2>صافي طاقة اليوم</h2><span class="pill">تقديري</span></div>'+
-    '<div class="netNumber"><bdi dir="ltr">'+signedEnergy(t.balance)+'</bdi><span> سعرة</span></div>'+
-    '<p class="netMeaning">'+meaning+'</p>'+
+    (hasFood?'<div class="netNumber"><bdi dir="ltr">'+signedEnergy(t.balance)+'</bdi><span> سعرة</span></div>'+
+    '<p class="netMeaning">'+meaning+(d.energyClose?'':' · التسجيل ما زال مفتوحاً')+'</p>'+
     '<div class="balanceTrack" aria-hidden="true"><i class="'+state+'" style="'+(net<0?'right:50%':'left:50%')+';width:'+width+'%"></i><em></em></div>'+
-    '<div class="balanceLegend"><span>− عجز</span><span>٠</span><span>+ فائض</span></div>'+
+    '<div class="balanceLegend"><span>− عجز</span><span>0</span><span>+ فائض</span></div>':
+    '<p class="energyEmpty">لم تسجل طعاماً بعد. سيظهر صافي الطاقة بعد أول وجبة.</p>')+
     '<div class="energyStats"><div><small>أكلت</small><b>'+fmt(t.calories)+'</b></div>'+
     '<div><small>الحرق المتوقع</small><b>'+fmt(t.expenditure)+'</b></div>'+
     '<div><small>حرق النشاط</small><b>'+fmt(t.exercise)+'</b></div></div>'+

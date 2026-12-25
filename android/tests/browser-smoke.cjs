@@ -15,6 +15,14 @@ try{
     try{
       const check=(v,m)=>{if(!v)throw Error(m)};
       check(document.querySelector('.coachCard'),'coach');
+      check(document.querySelectorAll('.habitRow').length===3,'daily goals');
+      toggleHabit(0);check(document.querySelector('.habitRow.checked'),'goal check');toggleHabit(0);
+      editHabit(0);
+      const xp=document.querySelector('#sheet [name=xp]');
+      xp.value='١٢٣';xp.dispatchEvent(new Event('input',{bubbles:true}));
+      check(xp.value==='123'&&!xp.checkValidity(),'numeric validation');
+      xp.value='25';xp.dispatchEvent(new Event('input',{bubbles:true}));
+      check(xp.checkValidity(),'valid input');closeSheet();
       go('progress');check(document.querySelectorAll('.calDay').length>=28,'calendar');
       go('food');check(document.querySelectorAll('.libraryGroup').length>0,'categories');
       check(document.querySelector('.libraryGroup details'),'foldout');

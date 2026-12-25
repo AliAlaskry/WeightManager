@@ -13,6 +13,7 @@ function notice(message){
   el.textContent=message;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.remove(),3000);
 }
 function menuButton(actions,label='الإجراءات'){
+  actions=actions.filter(Boolean);if(!actions.length)return '';
   return '<button type="button" class="menuTrigger" aria-label="'+esc(label)+'" aria-haspopup="menu" aria-expanded="false" data-actions="'+
     esc(JSON.stringify(actions))+'" onclick="openMenu(this)">⋮</button>';
 }

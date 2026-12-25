@@ -6,7 +6,7 @@ function disclosure(key,head,body,cls=''){
 }
 function remember(el){if(el.open)expanded.add(el.dataset.key);else expanded.delete(el.dataset.key)}
 function jump(id){document.getElementById(id)?.scrollIntoView({behavior:'smooth',block:'start'})}
-function dateLabel(k){return new Date(k+'T12:00:00').toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'})}
+function dateLabel(k){return new Date(k+'T12:00:00').toLocaleDateString('ar-EG-u-nu-latn',{weekday:'long',day:'numeric',month:'long'})}
 function shiftDay(delta){const d=new Date(selected+'T12:00:00');d.setDate(d.getDate()+delta);selected=dateKey(d);editActivity=-1;expanded.clear();render()}
 function mealCard(m,j){
   let c=0,p=0;for(const i of m.items){const f=i.snapshot||food(i.id);if(f){c+=n(i.g)*n(f.cal)/100;p+=n(i.g)*n(f.p)/100}}
@@ -16,7 +16,7 @@ function mealCard(m,j){
     menuButton([['تعديل','editItem',[j,k]],['حذف','removeItem',[j,k],true]],'إجراءات الطعام')+'</div>'}).join('');
   return disclosure('meal'+j,head,items+'<div class="actions">'+btn('+ إضافة طعام','openPicker('+j+')','primary')+
     (!m.items.length&&previousMeal(j)?btn('تكرار آخر وجبة','repeatMeal('+j+')'):'')+
-    menuButton([['تعديل الاسم','renameMeal',[j]],['حذف كل الأصناف','requestBulk',['items',j],true],['حذف الوجبة','deleteMeal',[j],true]],'إجراءات الوجبة')+'</div>','meal');
+    menuButton([['تعديل الاسم','renameMeal',[j]],m.items.length&&['حذف كل الأصناف','requestBulk',['items',j],true],['حذف الوجبة','deleteMeal',[j],true]],'إجراءات الوجبة')+'</div>','meal');
 }
 function todayPage(){
   const d=day(),t=dailyNumbers(d);
@@ -25,14 +25,15 @@ function todayPage(){
     '" onchange="selected=this.value||today();expanded.clear();render()">'+btn('›','shiftDay(1)','quiet')+'</div></div>'+
     '<div class="jumpNav" aria-label="أقسام اليوم">'+[['الملخص','summarySection'],['الطعام','foodSection'],['الحركة','movementSection'],['القياسات','measureSection']].map(([l,id])=>btn(l,"jump('"+id+"')",'chip')).join('')+'</div>'+
     (selected===today()?personalLevelCard()+'<div class="sectionHead priorityTitle"><h2>يومك عامل إيه النهارده؟</h2></div>':'')+
-    energyCard(d,t)+goalCard(d)+(selected===today()?todayCoachNote(d)+patternsCard():'')+
+    energyCard(d,t)+goalCard(d)+(selected===today()?todayCoachNote(d)+habitCard()+patternsCard():'')+
     '<div class="quickStats">'+tile('البروتين',fmt(t.protein)+' / '+fmt(t.proteinTarget)+' جم')+
     tile('الحركة',decimal(t.minutes)+' د · '+decimal(t.km)+' كم')+'</div>'+
     '<section class="card" id="foodSection"><div class="sectionHead"><h2>الوجبات</h2><div class="actions">'+btn('+ طعام','quickFood()','primary')+
-    menuButton([['حذف كل الوجبات','requestBulk',['meals'],true],['حذف كل السناك','requestBulk',['snacks'],true]],'إجراءات الوجبات')+'</div></div>'+
+    menuButton([d.meals.some(m=>m.items.length)&&['حذف كل الوجبات','requestBulk',['meals'],true],
+      d.meals.some(m=>m.items.length&&/سناك|وجبة خفيفة/.test(m.name))&&['حذف كل السناك','requestBulk',['snacks'],true]],'إجراءات الوجبات')+'</div></div>'+
     d.meals.map(mealCard).join('')+'<div class="actions">'+btn('+ وجبة','addMeal()')+'</div></section>'+
     '<section class="card" id="movementSection"><div class="sectionHead"><h2>الحركة</h2><div class="actions">'+btn('+ تسجيل حركة','openMove()','primary')+
-    menuButton([['حذف كل الحركات','requestBulk',['moves'],true]],'إجراءات الحركة')+'</div></div>'+
+    menuButton([d.activities.length&&['حذف كل الحركات','requestBulk',['moves'],true]],'إجراءات الحركة')+'</div></div>'+
     (d.activities.length?d.activities.map((a,i)=>{const v=activityValues(a,latest());return disclosure('move'+i,
       '<span><b>'+esc(activityLabel(a.type))+'</b><small>'+decimal(v.minutes)+' دقيقة'+(v.distance?' · '+decimal(v.distance)+' كم':'')+
       ' · حرق تقديري '+fmt(v.burn)+'</small></span><span class="chev">⌄</span>',
@@ -200,6 +201,6 @@ function progressPage(){
     '<p>حرق الراحة <b>'+fmt(p.bmr)+'</b></p><p>الاحتياج المعتاد <b>'+fmt(p.tdee)+'</b></p><p>هدف الأكل <b>'+fmt(p.calories)+'</b></p>'+
     '<p>البروتين المقترح <b>'+fmt(p.protein)+' جم</b></p></div>','disclosure')+'</section>';
 }
-ensureCategories();ensureEngagement();
+ensureCategories();ensureHabitGoals();ensureEngagement();
 if(ready())save();
 render();
