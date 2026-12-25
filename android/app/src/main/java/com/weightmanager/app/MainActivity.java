@@ -40,8 +40,11 @@ public class MainActivity extends Activity {
         web.loadUrl("file:///android_asset/index.html");
     }
     private void handleWidgetIntent() {
-        if ("com.weightmanager.app.LOG_WEIGHT".equals(getIntent().getAction()) && web != null) {
-            web.evaluateJavascript("openWeight()", null);
+        String action = getIntent().getAction();
+        if (action != null && action.startsWith("com.weightmanager.app.WIDGET_") && web != null) {
+            String route = action.substring("com.weightmanager.app.WIDGET_".length());
+            if (java.util.Arrays.asList("weight","food","move","water","sleep","measures","summary").contains(route))
+                web.evaluateJavascript("openFromWidget(" + JSONObject.quote(route) + ")", null);
             getIntent().setAction(null);
         }
     }
@@ -52,6 +55,13 @@ public class MainActivity extends Activity {
     }
     public final class Bridge {
         @JavascriptInterface public String read() { return store.read(); }
+        @JavascriptInterface public boolean pinWidget() {
+            android.appwidget.AppWidgetManager manager = android.appwidget.AppWidgetManager.getInstance(MainActivity.this);
+            if (!manager.isRequestPinAppWidgetSupported()) return false;
+            runOnUiThread(() -> manager.requestPinAppWidget(
+                new android.content.ComponentName(MainActivity.this, WeightWidget.class), null, null));
+            return true;
+        }
         @JavascriptInterface public boolean write(String json) {
             try {
                 store.write(json);

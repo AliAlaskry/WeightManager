@@ -6,7 +6,18 @@ android {
         applicationId 'com.weightmanager.app'
         minSdk 26
         targetSdk 35
-        versionCode 3
-        versionName '2.0.1'
+        versionCode 4
+        versionName '2.1.0'
+    }
+    if (System.getenv('WM_KEYSTORE_PATH')) {
+        signingConfigs {
+            release {
+                storeFile file(System.getenv('WM_KEYSTORE_PATH'))
+                storePassword System.getenv('WM_SIGN_PASS')
+                keyAlias 'weightmanager'
+                keyPassword System.getenv('WM_SIGN_PASS')
+            }
+        }
+        buildTypes { release { signingConfig signingConfigs.release } }
     }
 }
