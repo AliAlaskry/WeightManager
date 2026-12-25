@@ -90,6 +90,19 @@ dialog::backdrop{background:#122d2580}#sheetBody{padding:16px 18px calc(18px + e
 .coachCard h2{font-size:17px;margin:0}.coachCard p{font-size:13px;line-height:1.55;margin:2px 0}
 .coachButton{background:#fff;color:#20583e;border:1px solid #c1dbca;font-size:13px;padding:7px 10px;min-height:38px}
 .coachFoot,.levelTrack{grid-column:1/-1}.coachFoot{display:flex;justify-content:space-between;font-size:12px;color:#39634c}
+.levelHint{grid-column:1/-1}
+.motivationHero{background:linear-gradient(120deg,#17483b,#25674d);border-color:#25674d;color:white;padding:18px}
+.motivationHero .coachSpark{background:#ffffff20;color:#ffe5a6}
+.motivationHero small,.motivationHero p,.motivationHero .coachFoot{color:#d7eade}
+.motivationHero .levelTrack{background:#ffffff30}.motivationHero .levelTrack i{background:#f4d28d}
+.priorityTitle{margin:18px 0 6px}.todayCoachNote{display:flex;align-items:center;justify-content:space-between;gap:8px;
+  border:1px solid var(--line);border-radius:14px;padding:12px;background:white;margin:10px 0}
+.todayCoachNote p,.patternsCard p{font-size:14px;margin:4px 0;line-height:1.6}
+.todayCoachNote{flex-wrap:wrap;margin:10px 0}
+.coachOptions{width:100%;border-top:1px solid var(--line);padding-top:8px}
+.coachOptions button{font-size:13px;min-height:38px}
+.coachOptions button small{font-size:11px;color:var(--muted)}
+.patternsCard{border-inline-start:4px solid #b7a376}
 .levelTrack{height:5px;border-radius:8px;background:#cde2d3;overflow:hidden}.levelTrack i{display:block;height:100%;background:#27865b;border-radius:8px}
 .calendarHead{display:flex;justify-content:space-between;align-items:center;margin:10px 0}
 .calendarGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center}

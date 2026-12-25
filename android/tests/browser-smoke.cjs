@@ -25,9 +25,11 @@ try{
       requestBulk('items',0);check(document.querySelector('#sheet').open,'bulk confirmation');
       applyBulk('items',0);check(day().meals[0].items.length===0,'bulk clear');undoBulk();
       check(day().meals[0].items.length===1,'bulk undo');
+      day().meals[0].items[0].snapshot.cal=4000;render();
+      check(document.querySelectorAll('.coachOptions button').length===3,'walking suggestions');
+      quickWalk(5);check(document.querySelector('#moveForm [name=amount]').value==='5','quick walk');closeSheet();
       openInbox();check(document.querySelector('#sheet').open,'inbox');closeSheet();
-      go('friends');check(document.querySelector('input[name=nickname]'),'friends');
-      importFriend();check(document.querySelector('textarea[name=card]'),'friend import');closeSheet();
+      go('progress');check(document.querySelector('.levelHint'),'personal level');
       go('settings');openReminder();check(document.querySelector('input[type=time]'),'reminders');
       document.body.insertAdjacentHTML('beforeend','<pre id="testResult">PASS</pre>');
     }catch(e){document.body.insertAdjacentHTML('beforeend','<pre id="testResult">FAIL '+e.message+'</pre>')}

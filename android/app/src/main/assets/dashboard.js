@@ -24,7 +24,8 @@ function todayPage(){
     '<div class="dateControls">'+btn('‹','shiftDay(-1)','quiet')+'<input aria-label="تاريخ السجل" type="date" value="'+esc(selected)+
     '" onchange="selected=this.value||today();expanded.clear();render()">'+btn('›','shiftDay(1)','quiet')+'</div></div>'+
     '<div class="jumpNav" aria-label="أقسام اليوم">'+[['الملخص','summarySection'],['الطعام','foodSection'],['الحركة','movementSection'],['القياسات','measureSection']].map(([l,id])=>btn(l,"jump('"+id+"')",'chip')).join('')+'</div>'+
-    energyCard(d,t)+goalCard(d)+(selected===today()?coachCard(d):'')+
+    (selected===today()?personalLevelCard()+'<div class="sectionHead priorityTitle"><h2>يومك عامل إيه النهارده؟</h2></div>':'')+
+    energyCard(d,t)+goalCard(d)+(selected===today()?todayCoachNote(d)+patternsCard():'')+
     '<div class="quickStats">'+tile('البروتين',fmt(t.protein)+' / '+fmt(t.proteinTarget)+' جم')+
     tile('الحركة',decimal(t.minutes)+' د · '+decimal(t.km)+' كم')+'</div>'+
     '<section class="card" id="foodSection"><div class="sectionHead"><h2>الوجبات</h2><div class="actions">'+btn('+ طعام','quickFood()','primary')+
@@ -140,6 +141,11 @@ function openMove(i=-1){
     '<p class="preview" id="movePreview" role="status"></p><button>'+(a?'تحديث الحركة':'تسجيل الحركة')+'</button></form>');
   updateWalkPreview();
 }
+function quickWalk(minutes){
+  if(![5,10,15].includes(minutes))return;
+  openMove();const form=document.querySelector('#moveForm');if(!form)return;
+  form.elements.namedItem('amount').value=String(minutes);updateWalkPreview();
+}
 function updateWalkPreview(){
   const f=document.querySelector('#moveForm');if(!f)return;
   const e=f.elements,type=e.namedItem('type').value,walk=type==='walk';
@@ -187,7 +193,7 @@ function progressPage(){
   app.innerHTML='<div class="pageTitle"><h1>رحلتي</h1></div><section class="card"><small>الوزن الحالي</small>'+
     '<div class="bigNumber">'+decimal(w)+' <span>كجم</span></div><div class="quickStats">'+tile('الهدف',s.target?decimal(s.target)+' كجم':'معدل أسبوعي')+
     tile('التغير من البداية',(delta>0?'+':'')+decimal(delta)+' كجم')+'</div>'+btn('تسجيل الوزن',"openFromWidget('weight')",'primary')+'</section>'+
-    calendarCard()+weeklyCard()+friendsTeaser()+'<section class="card"><h2>اتجاه الوزن</h2>'+weightChart(r,n(s.target))+'</section>'+
+    personalLevelCard()+calendarCard()+weeklyCard()+'<section class="card"><h2>اتجاه الوزن</h2>'+weightChart(r,n(s.target))+'</section>'+
     '<section class="card"><h2>القراءات السابقة</h2>'+(rows.length?rows.slice(0,5).join(''):'<p class="muted">لا توجد قراءات يومية بعد.</p>')+
     (rows.length>5?disclosure('history','عرض كل القراءات',rows.slice(5).join(''),'disclosure'):'')+'</section>'+
     '<section class="card">'+disclosure('metrics','تفاصيل الحساب','<div class="calc"><p>مؤشر كتلة الجسم <b>'+(w/(n(s.height)/100)**2).toFixed(1)+'</b></p>'+

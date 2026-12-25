@@ -10,7 +10,7 @@ const ctx = vm.createContext({
   setTimeout() {}, clearTimeout() {}, Date, structuredClone, alert: m => {throw Error(m)}, confirm: () => true
 });
 for (const file of ['foods.js', 'domain.js', 'ui.js', 'metrics.js', 'interaction.js', 'energy-view.js',
-  'library.js','goal-streak.js','engagement.js','friends.js','weekly.js','bulk.js','reminders.js','dashboard.js']) {
+  'library.js','goal-streak.js','engagement.js','weekly.js','bulk.js','reminders.js','dashboard.js']) {
   vm.runInContext(fs.readFileSync('android/app/src/main/assets/' + file, 'utf8'), ctx, {filename: file});
   if (file === 'domain.js') ctx.WM = ctx.window.WM;
 }
@@ -74,11 +74,8 @@ vm.runInContext("day().meals[0].items[0].g=200;save()",ctx);
 assert.equal(vm.runInContext("goalStatus(day())",ctx),'pending');
 assert.equal(vm.runInContext("!!day().energyClose",ctx),false);
 assert.equal(vm.runInContext("engagementStats().streak",ctx),0);
-assert.equal(vm.runInContext("parseFriend(encodeFriend({...ownFriendCard(),name:'صديق'})).name",ctx),'صديق');
-assert.equal(vm.runInContext("Object.keys(ownFriendCard()).sort().join(',')",ctx),'active,asOf,id,level,name,streak,week');
-assert.equal(vm.runInContext("activeDaysInWeek(weekStart(today()))",ctx)>=0,true);
+assert.equal(vm.runInContext("bestGoalStreak()>=0",ctx),true);
 assert.equal(vm.runInContext("weeklySummary().closed>=0",ctx),true);
-assert.throws(()=>vm.runInContext("parseFriend('WMFRIEND1:{}')",ctx));
 vm.runInContext("go('progress')",ctx);
 assert.match(elements['#app'].innerHTML,/تقويم الاستمرارية/);
 assert.match(elements['#app'].innerHTML,/openCalendarDay/);

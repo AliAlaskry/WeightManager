@@ -74,7 +74,8 @@ final class WidgetSummary {
             default: label = "اليوم مفتوح";
         }
         int streak = current ? summary.optInt("streak", 0) : 0;
-        String goalText = current ? label + " · " + format("%d", streak) + " يوم استمرارية" : label;
+        int level = current ? summary.optInt("level", 1) : 1;
+        String goalText = current ? label + " · " + format("%d", streak) + " يوم · مستوى " + level : label;
         return new WidgetSummary(weightText, detail, netText, energy, stats, progress, net > 0.5, true, coach, route, goalText);
     }
 

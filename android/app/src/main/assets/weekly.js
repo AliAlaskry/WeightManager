@@ -25,3 +25,16 @@ function weeklyCard(){
     tile('الحركة',fmt(w.minutes)+' دقيقة')+'</div><p class="muted">'+weight+'</p>'+
     '<div class="inboxMessage"><small>اقتراح واحد</small><p>'+suggestion+'</p></div></section>';
 }
+function patternsCard(){
+  const days=recentKeys(14).map(k=>state.days[k]).filter(Boolean);
+  const statuses=days.map(d=>goalStatus(d));
+  const over=statuses.filter(s=>s==='over').length,review=statuses.filter(s=>s==='review').length;
+  const closed=statuses.filter(s=>['achieved','over','review'].includes(s)).length;
+  const notes=[];
+  if(review)notes.push('في '+fmt(review)+' يوم كانت كمية الطعام المسجلة منخفضة جداً مقارنة بالهدف. راجع اكتمال السجل.');
+  if(over>=2)notes.push('تجاوزت هدف الطعام في '+fmt(over)+' يوم خلال آخر أسبوعين. راجع وجبة معتادة تساعدك على التخطيط.');
+  if(closed<3)notes.push('البيانات المؤكدة قليلة حتى الآن. تأكيد الطعام في نهاية اليوم يساعد على فهم النمط.');
+  if(!notes.length)notes.push('لا يظهر نمط متكرر واضح في الأيام المؤكدة الأخيرة. استمر بالطريقة المناسبة لك.');
+  return '<section class="card patternsCard"><h2>نقاط تحتاج اهتمام</h2><small>من آخر ١٤ يوماً حسب سجلك</small>'+
+    notes.map(t=>'<p>'+esc(t)+'</p>').join('')+btn('تفاصيل رحلتي',"go('progress')",'quiet')+'</section>';
+}

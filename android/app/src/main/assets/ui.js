@@ -23,10 +23,10 @@ function total(d){let calories=0,protein=0;for(const m of d.meals)for(const i of
 function save(){
   updateEngagement();
   const p=plan();if(p){const d=state.days[today()],t=d?dailyNumbers(d):null;state.widgetGoal=t?.adjusted??p.calories;
-    const coach=coachFor(d);
+    const coach=coachFor(d),engagement=engagementStats();
     state.widgetSummary={date:today(),goal:state.widgetGoal,base:p.bmr*1.2,proteinGoal:p.protein,cal:t?.calories||0,protein:t?.protein||0,
       minutes:t?.minutes||0,km:t?.km||0,water:n(d?.water),sleep:n(d?.sleep),exercise:t?.exercise||0,balance:t?.balance??-p.bmr*1.2,
-      coach:coach.action,route:coach.route,goalStatus:goalStatus(d),streak:engagementStats().streak}}
+      coach:coach.action,route:coach.route,goalStatus:goalStatus(d),streak:engagement.streak,level:engagement.level}}
   const ok=Native.write(JSON.stringify(state));if(!ok)notice('تعذر الحفظ المحلي. صدّر نسخة احتياطية.');return ok
 }
 const field=(name,label,value='',type='number',attrs='')=>'<label>'+label+'<input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+attrs+'></label>';
@@ -42,7 +42,6 @@ const icons={
 function icon(name){return '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[name]+'"/></svg>'}
 function go(p){closeSheet();page=p;render();window.scrollTo(0,0)}
 function goBack(){const d=document.querySelector('#sheet');if(d?.open){closeSheet();return true}
-  if(page==='friends'){go('progress');return true}
   if(page!=='today'&&page!=='setup'){go('today');return true}return false}
 function render(){
   closeSheet();if(!ready()&&page!=='settings')page='setup';
@@ -50,12 +49,11 @@ function render(){
   if(inbox){inbox.hidden=!ready();inbox.classList?.toggle('unread',state.inboxSeen!==today())}
   nav.style.display=page==='setup'?'none':'flex';
   nav.innerHTML=[['today','يومي'],['progress','رحلتي'],['food','الأطعمة'],['settings','الإعدادات']].map(([p,l])=>
-    '<button type="button" '+(page===p||(page==='friends'&&p==='progress')?'aria-current="page"':'')+' class="'+(page===p||(page==='friends'&&p==='progress')?'active':'')+'" onclick="go(\''+p+'\')">'+icon(p)+'<span>'+l+'</span></button>').join('');
+    '<button type="button" '+(page===p?'aria-current="page"':'')+' class="'+(page===p?'active':'')+'" onclick="go(\''+p+'\')">'+icon(p)+'<span>'+l+'</span></button>').join('');
   if(page==='setup'||page==='settings')settingsPage();
   else if(page==='today')todayPage();
   else if(page==='progress')progressPage();
   else if(page==='food')foodPage();
-  else if(page==='friends')friendsPage();
 }
 function settingsPage(){
   const s=state.settings,setup=!ready();

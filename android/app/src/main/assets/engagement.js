@@ -21,6 +21,43 @@ function engagementStats(){
   const points=dates.length*10;
   return {days:dates.length,streak,points,level:Math.floor(dates.length/7)+1};
 }
+function bestGoalStreak(){
+  const dates=Object.keys(state.days).filter(k=>k<=today()&&goalStatus(state.days[k])==='achieved').sort();
+  let best=0,run=0,previous='';
+  for(const k of dates){
+    const next=new Date(previous+'T12:00:00');next.setDate(next.getDate()+1);
+    run=previous&&dateKey(next)===k?run+1:1;best=Math.max(best,run);previous=k;
+  }
+  return best;
+}
+function personalLevelCard(){
+  const s=engagementStats(),best=bestGoalStreak(),remaining=7-s.days%7;
+  return '<section class="coachCard motivationHero"><div class="coachSpark" aria-hidden="true">🔥</div><div><small>تحديك الشخصي</small>'+
+    '<h2>'+fmt(s.streak)+' يوم استمرارية</h2><p>المستوى '+fmt(s.level)+' · '+fmt(s.points)+' نقطة</p></div>'+
+    '<div class="coachFoot"><span>أفضل استمرارية '+fmt(best)+' يوم</span><span>'+fmt(s.days)+' يوم هدف محقق</span></div>'+
+    '<div class="levelTrack"><i style="width:'+(s.days%7/7*100)+'%"></i></div>'+
+    '<small class="levelHint">متبقٍ '+fmt(remaining)+' يوم هدف للمستوى التالي</small></section>';
+}
+function todayCoachNote(d){
+  const c=coachFor(d,returningToLog());
+  const g=dayGoal(d),over=g.status!=='review'&&g.status!=='empty'&&g.remaining<0;
+  const returning=!logKinds(d)&&returningToLog();
+  let options='';
+  if(over){
+    options='<div class="coachOptions"><small>أثر مشي متوسط إضافي تقريبياً</small><div class="actions">'+[5,10,15].map(m=>{
+      const burn=movementValues(m,'time','normal',n(latest())).burn;
+      const left=Math.max(0,-g.remaining-burn);
+      return btn(fmt(m)+' د · '+fmt(burn)+' سعرة<small>'+(left>0?'يبقى '+fmt(left):'داخل الهدف')+'</small>','quickWalk('+m+')','secondary');
+    }).join('')+'</div><small>اختر ما يناسبك. لا تحتاج لتعويض كل الفرق بالتمرين.</small></div>';
+  }else if(returning)options='<p class="muted">ابدأ من اليوم بوجبة واحدة، وسنحسب الباقي معاً.</p>';
+  return '<section class="todayCoachNote"><div><small>مساعدك الشخصي</small><b>'+esc(c.title)+'</b><p>'+esc(c.text)+'</p></div>'+
+    (over?'':btn(esc(c.action),"coachAction('"+c.route+"')",'quiet'))+options+'</section>';
+}
+function returningToLog(){
+  const recent=new Set(recentKeys(3));
+  return Object.keys(state.days).some(k=>k<today()&&logKinds(state.days[k])>0)&&
+    !Object.keys(state.days).some(k=>recent.has(k)&&logKinds(state.days[k])>0);
+}
 function coachFor(d,returning=false){
   const foodLogged=!!d?.meals?.some(m=>m.items?.length);
   const g=dayGoal(d);
@@ -28,10 +65,7 @@ function coachFor(d,returning=false){
   if(g.status==='achieved')return {title:'أحسنت، هدف اليوم تحقق',text:'استمر على نفس النهج المريح لك.',route:'summary',action:'عرض الملخص'};
   if(g.status==='review')return {title:'راجع سجل الطعام',text:'الكمية المسجلة قليلة جداً مقارنة بالهدف. تأكد من اكتمالها وتناول ما يكفيك.',route:'food',action:'تسجيل طعام'};
   if(g.remaining<0){
-    const perMinute=movementValues(1,'time','normal',n(latest())).burn;
-    const minutes=Math.ceil(-g.remaining/perMinute);
-    const hint=minutes>0&&minutes<=30?' مشي متوسط لنحو '+fmt(minutes)+' دقيقة قد يعادل الفرق تقديرياً إن كان مناسباً لك.':' أكمل يومك بشكل طبيعي.';
-    return {title:'لنراجع هدف اليوم',text:'أنت أعلى من هدف الطعام مع الحركة بنحو '+fmt(-g.remaining)+' سعرة.'+hint,route:'move',action:'سجل حركة'};
+    return {title:'لنراجع هدف اليوم',text:'أنت أعلى من هدف الطعام مع الحركة بنحو '+fmt(-g.remaining)+' سعرة. يمكنك اختيار حركة مريحة أو متابعة خطتك المعتادة غداً.',route:'move',action:'سجل حركة'};
   }
   return {title:'أنت داخل هدفك حتى الآن',text:'متبقٍ نحو '+fmt(g.remaining)+' سعرة من هدف اليوم. سجّل باقي وجباتك أولاً بأول.',route:'finish',action:'إنهاء تسجيل اليوم'};
 }
@@ -47,16 +81,8 @@ function celebrate(){
   el.innerHTML='<span>✦</span><b>أحسنت!</b><small>حققت هدف الطاقة اليوم</small>';
   document.body.append(el);setTimeout(()=>el.remove(),2400);
 }
-function coachCard(d){
-  const returning=Object.keys(state.days).some(k=>k<today()&&logKinds(state.days[k])>0);
-  const c=coachFor(d,returning),s=engagementStats();
-  return '<section class="coachCard"><div class="coachSpark" aria-hidden="true">✦</div><div><small>رفيقك اليوم</small><h2>'+c.title+
-    '</h2><p>'+c.text+'</p></div>'+btn(c.action,"coachAction('"+c.route+"')",'coachButton')+
-    '<div class="coachFoot"><span>المستوى '+fmt(s.level)+'</span><span>'+fmt(s.points)+' نقطة</span><span>هدف متتالٍ '+fmt(s.streak)+' يوم</span></div>'+
-    '<div class="levelTrack"><i style="width:'+((s.days%7)/7*100)+'%"></i></div></section>';
-}
 function openInbox(){
-  const c=coachFor(state.days[today()],Object.keys(state.days).some(k=>k<today()&&logKinds(state.days[k])>0));
+  const c=coachFor(state.days[today()],returningToLog());
   state.inboxSeen=today();save();
   document.querySelector('#inboxButton')?.classList?.remove('unread');
   sheet('رسائل الرفيق','<div class="inboxMessage"><small>اقتراح اليوم</small><h2>'+c.title+'</h2><p>'+c.text+'</p></div>'+
