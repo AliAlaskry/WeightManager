@@ -1,0 +1,39 @@
+// Optional real-browser integration test. Set CHROME_BIN to a Chromium executable.
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {execFileSync}=require('node:child_process');
+const chrome=process.env.CHROME_BIN||'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const root=fs.mkdtempSync(path.join(process.cwd(),'.browser-test-'));
+try{
+  fs.cpSync('android/app/src/main/assets',root,{recursive:true});
+  const file=path.join(root,'index.html');
+  let html=fs.readFileSync(file,'utf8');
+  html=html.replace('<script src="foods.js"></script>',`<script>
+    const fixture={version:2,settings:{weight:105,height:174,age:24,sex:'male',activity:1.2,rate:0.3},foods:[],days:{}};
+    window.Native={read:()=>JSON.stringify(fixture),write:()=>true,reminderSettings:()=>'{"enabled":false,"hour":19,"minute":0}'};
+  </script><script src="foods.js"></script>`);
+  html=html.replace('</body>',`<script>
+    try{
+      const check=(v,m)=>{if(!v)throw Error(m)};
+      check(document.querySelector('.coachCard'),'coach');
+      go('progress');check(document.querySelectorAll('.calDay').length>=28,'calendar');
+      go('food');check(document.querySelectorAll('.libraryGroup').length>0,'categories');
+      editCategory();check(document.querySelector('#sheet').open,'category sheet');closeSheet();
+      go('today');day().water=1;day().meals[0].items.push({id:'f0',g:100,snapshot:{name:'اختبار',cal:100,p:10}});
+      requestBulk('items',0);check(document.querySelector('#sheet').open,'bulk confirmation');
+      applyBulk('items',0);check(day().meals[0].items.length===0,'bulk clear');undoBulk();
+      check(day().meals[0].items.length===1,'bulk undo');
+      openInbox();check(document.querySelector('#sheet').open,'inbox');closeSheet();
+      go('settings');openReminder();check(document.querySelector('input[type=time]'),'reminders');
+      document.body.insertAdjacentHTML('beforeend','<pre id="testResult">PASS</pre>');
+    }catch(e){document.body.insertAdjacentHTML('beforeend','<pre id="testResult">FAIL '+e.message+'</pre>')}
+  </script></body>`);
+  fs.writeFileSync(file,html);
+  const output=execFileSync(chrome,['--headless','--disable-gpu','--no-first-run','--disable-extensions','--disable-breakpad','--disable-crash-reporter',
+    '--user-data-dir='+path.join(root,'profile'),'--dump-dom','file:///'+file.replaceAll('\\','/')],
+    {encoding:'utf8',timeout:45000,stdio:['ignore','pipe','pipe'],maxBuffer:8*1024*1024});
+  if(!output.includes('<pre id="testResult">PASS</pre>')){
+    const result=output.match(/<pre id="testResult">[^<]*/)?.[0]||'No result';
+    throw Error(result);
+  }
+  console.log('Browser integration smoke tests passed');
+}finally{fs.rmSync(root,{recursive:true,force:true,maxRetries:5,retryDelay:200})}

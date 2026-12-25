@@ -18,6 +18,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private Store store;
     private String pendingExport;
+    private int pendingReminderHour, pendingReminderMinute;
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -60,7 +61,7 @@ public class MainActivity extends Activity {
         String action = getIntent().getAction();
         if (action != null && action.startsWith("com.weightmanager.app.WIDGET_") && web != null) {
             String route = action.substring("com.weightmanager.app.WIDGET_".length());
-            if (java.util.Arrays.asList("weight","food","move","water","sleep","measures","summary").contains(route))
+            if (java.util.Arrays.asList("weight","food","move","water","sleep","measures","summary","inbox").contains(route))
                 web.evaluateJavascript("openFromWidget(" + JSONObject.quote(route) + ")", null);
             getIntent().setAction(null);
         }
@@ -72,6 +73,18 @@ public class MainActivity extends Activity {
     }
     public final class Bridge {
         @JavascriptInterface public String read() { return store.read(); }
+        @JavascriptInterface public String reminderSettings() { return ReminderScheduler.settings(MainActivity.this).toString(); }
+        @JavascriptInterface public void setReminder(boolean enabled, int hour, int minute) {
+            runOnUiThread(() -> {
+                pendingReminderHour = hour; pendingReminderMinute = minute;
+                if (enabled && Build.VERSION.SDK_INT >= 33 &&
+                    checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 43);
+                    return;
+                }
+                configureReminder(enabled, hour, minute);
+            });
+        }
         @JavascriptInterface public boolean pinWidget() {
             android.appwidget.AppWidgetManager manager = android.appwidget.AppWidgetManager.getInstance(MainActivity.this);
             if (!manager.isRequestPinAppWidgetSupported()) return false;
@@ -97,6 +110,23 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void importJson() {
             runOnUiThread(() -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                 .setType("application/json").addCategory(Intent.CATEGORY_OPENABLE), 11));
+        }
+    }
+    private void configureReminder(boolean enabled, int hour, int minute) {
+        if (enabled) ReminderScheduler.createChannel(this);
+        boolean allowed = !enabled || ReminderScheduler.notificationsAllowed(this);
+        ReminderScheduler.configure(this, enabled && allowed, hour, minute);
+        if (web != null) web.evaluateJavascript("onReminderResult(" + (enabled && !allowed ? "false" : "true") + ")", null);
+    }
+    @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(request, permissions, results);
+        if (request == 43) {
+            boolean granted = results.length > 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            if (granted) configureReminder(true, pendingReminderHour, pendingReminderMinute);
+            else {
+                ReminderScheduler.configure(this, false, pendingReminderHour, pendingReminderMinute);
+                if (web != null) web.evaluateJavascript("onReminderResult(false)", null);
+            }
         }
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {

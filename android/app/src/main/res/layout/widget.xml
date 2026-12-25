@@ -1,6 +1,6 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
  android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
- android:layoutDirection="rtl" android:padding="12dp" android:background="@drawable/widget_panel">
+ android:layoutDirection="rtl" android:padding="9dp" android:background="@drawable/widget_panel">
  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
    android:orientation="horizontal" android:gravity="center_vertical">
    <ImageView android:layout_width="32dp" android:layout_height="32dp" android:src="@drawable/app_icon"
@@ -21,6 +21,10 @@
    android:layout_marginBottom="4dp" android:progressDrawable="@drawable/widget_progress" android:progressTint="#8DD7A4" android:max="100"/>
  <TextView android:id="@+id/widget_stats" android:layout_width="match_parent" android:layout_height="wrap_content"
    android:text="الحركة والماء والنوم" android:textColor="#D9EFDE" android:textSize="12sp"/>
+ <TextView android:id="@+id/widget_coach" android:layout_width="match_parent" android:layout_height="wrap_content"
+   android:minHeight="34dp" android:gravity="center_vertical" android:paddingStart="9dp" android:paddingEnd="9dp"
+   android:background="@drawable/widget_button" android:text="✦ سجل وجبة" android:textColor="#17483B"
+   android:textSize="14sp" android:textStyle="bold" android:layout_marginTop="4dp"/>
  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
    <Button style="@style/WidgetAction" android:id="@+id/widget_log" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="الوزن"/>
    <Button style="@style/WidgetAction" android:id="@+id/widget_food" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="الطعام"/>

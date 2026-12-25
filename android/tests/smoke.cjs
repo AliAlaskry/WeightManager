@@ -3,13 +3,14 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const elements = {};
 const ctx = vm.createContext({
-  document: {body:{append(){}},querySelector: k => k==='#moveForm'?null:(elements[k] ?? (elements[k] = {style: {}, innerHTML: '', prepend() {}})),
+  document: {body:{append(){}},querySelector: k => k==='#moveForm'?null:(elements[k] ?? (elements[k] = {style: {}, innerHTML: '', prepend() {},remove(){}})),
     createElement: () => ({setAttribute() {}, remove() {}})},
   window: {scrollTo() {}}, Native: {read: () => '', write: () => true},
   FormData: class {constructor(data){this.data=data} [Symbol.iterator](){return Object.entries(this.data)[Symbol.iterator]()} get(k){return this.data[k]}},
   setTimeout() {}, clearTimeout() {}, Date, structuredClone, alert: m => {throw Error(m)}, confirm: () => true
 });
-for (const file of ['foods.js', 'domain.js', 'ui.js', 'metrics.js', 'interaction.js', 'energy-view.js', 'dashboard.js']) {
+for (const file of ['foods.js', 'domain.js', 'ui.js', 'metrics.js', 'interaction.js', 'energy-view.js',
+  'library.js','engagement.js','bulk.js','reminders.js','dashboard.js']) {
   vm.runInContext(fs.readFileSync('android/app/src/main/assets/' + file, 'utf8'), ctx, {filename: file});
   if (file === 'domain.js') ctx.WM = ctx.window.WM;
 }
@@ -38,4 +39,31 @@ assert.equal(vm.runInContext('day().weight',ctx),104.5);
 vm.runInContext("updateMeasures({preventDefault(){},target:{weight:'104',waist:''}})",ctx);
 assert.equal(vm.runInContext('day().weight',ctx),104);
 assert.equal(vm.runInContext("Object.keys(state.days).length",ctx),1);
+assert.equal(vm.runInContext("state.categories.length",ctx),10);
+assert.equal(vm.runInContext("state.foods.every(f=>!!f.category)",ctx),true);
+assert.equal(vm.runInContext("logStatus(day())",ctx),'partial');
+vm.runInContext("day().water=1;save()",ctx);
+assert.equal(vm.runInContext("logStatus(day())",ctx),'complete');
+assert.equal(vm.runInContext("state.engagement.rewarded.filter(k=>k===today()).length",ctx),1);
+vm.runInContext("save()",ctx);
+assert.equal(vm.runInContext("state.engagement.rewarded.filter(k=>k===today()).length",ctx),1);
+vm.runInContext("day().meals[0].items.push({id:'f0',g:100});day().activities.push({type:'walk',amount:10});applyBulk('items',0)",ctx);
+assert.equal(vm.runInContext("day().meals[0].items.length",ctx),0);
+assert.equal(vm.runInContext("day().activities.length",ctx),1);
+vm.runInContext("undoBulk()",ctx);
+assert.equal(vm.runInContext("day().meals[0].items.length",ctx),1);
+vm.runInContext("applyBulk('moves')",ctx);
+assert.equal(vm.runInContext("day().activities.length",ctx),0);
+vm.runInContext("undoBulk();applyBulk('snacks')",ctx);
+assert.equal(vm.runInContext("day().meals.some(m=>m.name==='سناك')",ctx),false);
+vm.runInContext("undoBulk();const oldCategory=state.categories[0].id;state.foods[0].category=oldCategory;deleteCategory(0);ensureCategories()",ctx);
+assert.equal(vm.runInContext("state.foods[0].category",ctx),'uncategorized');
+assert.equal(vm.runInContext("state.categories.length",ctx),9);
+vm.runInContext("go('progress')",ctx);
+assert.match(elements['#app'].innerHTML,/تقويم الاستمرارية/);
+assert.match(elements['#app'].innerHTML,/openCalendarDay/);
+vm.runInContext("go('food')",ctx);
+assert.match(elements['#editResults'].innerHTML,/إجراءات القسم/);
+vm.runInContext("go('settings')",ctx);
+assert.match(elements['#app'].innerHTML,/التذكيرات/);
 console.log('Android web assets smoke tests passed');

@@ -24,7 +24,8 @@ function closeMenu(restore=false){
   if(anchor){anchor.setAttribute('aria-expanded','false');if(restore&&anchor.isConnected)anchor.focus()}
 }
 function runMenuAction(name,args){
-  const actions={editFoodPage,deleteFood,editItem,removeItem,renameMeal,deleteMeal,openMove,removeActivity};
+  const actions={editFoodPage,deleteFood,editItem,removeItem,renameMeal,deleteMeal,openMove,removeActivity,
+    editCategory,deleteCategory,requestBulk};
   if(Object.prototype.hasOwnProperty.call(actions,name))actions[name](...args);
 }
 function openMenu(anchor){

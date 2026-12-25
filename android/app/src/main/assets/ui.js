@@ -21,9 +21,12 @@ function plan(){
 }
 function total(d){let calories=0,protein=0;for(const m of d.meals)for(const i of m.items){const f=i.snapshot||food(i.id);if(f){calories+=n(i.g)*n(f.cal)/100;protein+=n(i.g)*n(f.p)/100}}return {calories,protein}}
 function save(){
+  updateEngagement();
   const p=plan();if(p){const d=state.days[today()],t=d?dailyNumbers(d):null;state.widgetGoal=t?.adjusted??p.calories;
+    const coach=coachFor(d);
     state.widgetSummary={date:today(),goal:state.widgetGoal,base:p.bmr*1.2,proteinGoal:p.protein,cal:t?.calories||0,protein:t?.protein||0,
-      minutes:t?.minutes||0,km:t?.km||0,water:n(d?.water),sleep:n(d?.sleep),exercise:t?.exercise||0,balance:t?.balance??-p.bmr*1.2}}
+      minutes:t?.minutes||0,km:t?.km||0,water:n(d?.water),sleep:n(d?.sleep),exercise:t?.exercise||0,balance:t?.balance??-p.bmr*1.2,
+      coach:coach.action,route:coach.route}}
   const ok=Native.write(JSON.stringify(state));if(!ok)notice('تعذر الحفظ المحلي. صدّر نسخة احتياطية.');return ok
 }
 const field=(name,label,value='',type='number',attrs='')=>'<label>'+label+'<input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+attrs+'></label>';
@@ -42,6 +45,8 @@ function goBack(){const d=document.querySelector('#sheet');if(d?.open){closeShee
   if(page!=='today'&&page!=='setup'){go('today');return true}return false}
 function render(){
   closeSheet();if(!ready()&&page!=='settings')page='setup';
+  const inbox=document.querySelector('#inboxButton');
+  if(inbox){inbox.hidden=!ready();inbox.classList?.toggle('unread',state.inboxSeen!==today())}
   nav.style.display=page==='setup'?'none':'flex';
   nav.innerHTML=[['today','يومي'],['progress','رحلتي'],['food','الأطعمة'],['settings','الإعدادات']].map(([p,l])=>
     '<button type="button" '+(page===p?'aria-current="page"':'')+' class="'+(page===p?'active':'')+'" onclick="go(\''+p+'\')">'+icon(p)+'<span>'+l+'</span></button>').join('');
@@ -67,7 +72,7 @@ function settingsPage(){
   '</div><p class="muted">هدف الطعام يبدأ من تقدير يوم قليل الحركة، وتضاف الحركة المسجلة مرة واحدة. النشاط المعتاد يظهر في تفاصيل الاحتياج برحلتك.</p><button>'+(setup?'بدء الرحلة':'حفظ التغييرات')+'</button></form>'+
   (setup?'<div class="card">'+btn('استيراد نسخة سابقة','Native.importJson()')+'</div>':
   '<div class="card"><h2>البيانات والتطبيق</h2><div class="actions">'+btn('تصدير JSON','Native.exportJson(JSON.stringify(state))')+
-  btn('استيراد JSON','Native.importJson()')+btn('إضافة الودجت','pinWidget()')+'</div><small>الاستيراد يستبدل البيانات بعد التأكيد.</small></div>');
+  btn('استيراد JSON','Native.importJson()')+btn('إضافة الودجت','pinWidget()')+'</div><small>الاستيراد يستبدل البيانات بعد التأكيد.</small></div>'+reminderCard());
 }
 function submitSettings(e){
   e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
@@ -78,6 +83,7 @@ function submitSettings(e){
 }
 function filterFood(q,library=false){
   const el=document.querySelector(library?'#editResults':'#results');if(!el)return;
+  if(library){el.innerHTML=libraryResults(q);return}
   el.innerHTML=state.foods.map((f,i)=>[f,i]).filter(([f])=>f.name.includes(q.trim())).map(([f,i])=>
     '<div class="listRow"><div><b>'+esc(f.name)+'</b><small>'+fmt(f.cal)+' سعرة · '+esc(f.p)+' جم بروتين / 100 جم</small></div>'+
     (library?menuButton([['تعديل','editFoodPage',[i]],['حذف','deleteFood',[i],true]],'إجراءات الصنف'):
@@ -85,7 +91,7 @@ function filterFood(q,library=false){
 }
 function foodPage(){
   app.innerHTML='<div class="pageTitle"><h1>مكتبة الأطعمة</h1></div><div class="card"><input class="librarySearch" aria-label="بحث" placeholder="ابحث عن صنف..." oninput="filterFood(this.value,true)"><div id="editResults"></div></div>'+
-    '<div class="floatingAction">'+btn('+ إضافة صنف','editFoodPage(-1)','primary')+'</div>';
+    '<div class="floatingAction">'+btn('+ إضافة صنف','editFoodPage(-1)','primary')+btn('+ قسم','editCategory(-1)')+'</div>';
   filterFood('',true);
 }
 function editFoodPage(i){
@@ -93,11 +99,12 @@ function editFoodPage(i){
   sheet(i<0?'إضافة صنف':'تعديل الصنف','<form onsubmit="commitEditFood(event,'+i+')">'+
     field('name','الاسم',f.name,'text','required maxlength="80"')+field('cal','السعرات لكل 100 جم',f.cal,'number','required min="0" max="900" step="any"')+
     field('p','البروتين لكل 100 جم',f.p,'number','min="0" max="100" step="any"')+
+    select('category','القسم',categoryOptions().map(c=>[c.id,c.name]),f.category||uncategorized)+
     '<p class="muted">تظل الوجبات السابقة محفوظة بقيمها وقت التسجيل.</p><button>حفظ الصنف</button></form>');
 }
 function commitEditFood(e,i){
-  e.preventDefault();const v=Object.fromEntries(new FormData(e.target)),f={name:v.name.trim(),cal:n(v.cal),p:n(v.p)};
-  if(!f.name)return;if(i<0)state.foods.push({...f,id:'u'+Date.now()});else Object.assign(state.foods[i],f);
+  e.preventDefault();const v=Object.fromEntries(new FormData(e.target)),f={name:v.name.trim(),cal:n(v.cal),p:n(v.p),category:v.category||uncategorized};
+  if(!f.name)return;if(i<0)state.foods.push({...f,id:uniqueId()});else Object.assign(state.foods[i],f);
   if(save()){render();notice('تم حفظ الصنف')}
 }
 function receiveBackup(raw){
@@ -106,6 +113,6 @@ function receiveBackup(raw){
     if(!x.settings||!Array.isArray(x.foods)||!x.days||typeof x.days!=='object'||!x.foods.every(f=>typeof f.id==='string'&&typeof f.name==='string'&&Number.isFinite(f.cal)&&Number.isFinite(f.p))||!Object.values(x.days).every(d=>Array.isArray(d.meals)&&d.meals.every(m=>Array.isArray(m.items))&&Array.isArray(d.activities)))throw Error();
     x=WM.migrate(x);if(!confirm('استبدال البيانات الحالية بالنسخة المستوردة؟'))return;
     if(!x.settings.weight)x.settings.weight=x.settings.start;
-    state=x;if(save())go(ready()?'today':'settings');
+    state=x;ensureCategories();ensureEngagement();if(save())go(ready()?'today':'settings');
   }catch(e){notice('ملف النسخة غير صالح')}
 }

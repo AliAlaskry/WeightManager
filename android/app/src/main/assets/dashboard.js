@@ -15,7 +15,7 @@ function mealCard(m,j){
     '</b><small>'+esc(i.g)+' جم · '+fmt(n(i.g)*n(f?.cal)/100)+' سعرة</small></div>'+
     menuButton([['تعديل','editItem',[j,k]],['حذف','removeItem',[j,k],true]],'إجراءات الطعام')+'</div>'}).join('');
   return disclosure('meal'+j,head,items+'<div class="actions">'+btn('+ إضافة طعام','openPicker('+j+')','primary')+
-    menuButton([['تعديل الاسم','renameMeal',[j]],['حذف الوجبة','deleteMeal',[j],true]],'إجراءات الوجبة')+'</div>','meal');
+    menuButton([['تعديل الاسم','renameMeal',[j]],['حذف كل الأصناف','requestBulk',['items',j],true],['حذف الوجبة','deleteMeal',[j],true]],'إجراءات الوجبة')+'</div>','meal');
 }
 function todayPage(){
   const d=day(),t=dailyNumbers(d);
@@ -23,12 +23,14 @@ function todayPage(){
     '<div class="dateControls">'+btn('‹','shiftDay(-1)','quiet')+'<input aria-label="تاريخ السجل" type="date" value="'+esc(selected)+
     '" onchange="selected=this.value||today();expanded.clear();render()">'+btn('›','shiftDay(1)','quiet')+'</div></div>'+
     '<div class="jumpNav" aria-label="أقسام اليوم">'+[['الملخص','summarySection'],['الطعام','foodSection'],['الحركة','movementSection'],['القياسات','measureSection']].map(([l,id])=>btn(l,"jump('"+id+"')",'chip')).join('')+'</div>'+
-    energyCard(d,t)+
+    energyCard(d,t)+(selected===today()?coachCard(d):'')+
     '<div class="quickStats">'+tile('البروتين',fmt(t.protein)+' / '+fmt(t.proteinTarget)+' جم')+
     tile('الحركة',decimal(t.minutes)+' د · '+decimal(t.km)+' كم')+'</div>'+
-    '<section class="card" id="foodSection"><div class="sectionHead"><h2>الوجبات</h2>'+btn('+ طعام','quickFood()','primary')+'</div>'+
+    '<section class="card" id="foodSection"><div class="sectionHead"><h2>الوجبات</h2><div class="actions">'+btn('+ طعام','quickFood()','primary')+
+    menuButton([['حذف كل الوجبات','requestBulk',['meals'],true],['حذف كل السناك','requestBulk',['snacks'],true]],'إجراءات الوجبات')+'</div></div>'+
     d.meals.map(mealCard).join('')+'<div class="actions">'+btn('+ وجبة','addMeal()')+'</div></section>'+
-    '<section class="card" id="movementSection"><div class="sectionHead"><h2>الحركة</h2>'+btn('+ تسجيل حركة','openMove()','primary')+'</div>'+
+    '<section class="card" id="movementSection"><div class="sectionHead"><h2>الحركة</h2><div class="actions">'+btn('+ تسجيل حركة','openMove()','primary')+
+    menuButton([['حذف كل الحركات','requestBulk',['moves'],true]],'إجراءات الحركة')+'</div></div>'+
     (d.activities.length?d.activities.map((a,i)=>{const v=activityValues(a,latest());return disclosure('move'+i,
       '<span><b>'+esc(activityLabel(a.type))+'</b><small>'+decimal(v.minutes)+' دقيقة'+(v.distance?' · '+decimal(v.distance)+' كم':'')+
       ' · حرق تقديري '+fmt(v.burn)+'</small></span><span class="chev">⌄</span>',
@@ -58,7 +60,7 @@ function measureField(k,label,min,max){const d=day(),last=Object.entries(state.d
 function updateMeasures(e){e.preventDefault();const v=Object.fromEntries(new FormData(e.target));let changed=false;
   for(const k of ['weight','waist'])if(v[k]!==''&&v[k]!=null){day()[k]=n(v[k]);changed=true}
   if(!changed){notice('اكتب قياساً واحداً على الأقل');return}if(save()){render();notice('تم تحديث القياسات المكتوبة')}}
-function quickFood(){if(!day().meals.length){addMeal();return}openPicker(0)}
+function quickFood(){if(!day().meals.length)day().meals=mealTypes.map(name=>({name,items:[]}));openPicker(0)}
 function openPicker(j,k=-1){
   meal=j;editIndex=k;
   sheet(k>=0?'تغيير الصنف':'إضافة طعام',
@@ -131,6 +133,7 @@ function removeActivity(i){if(confirm('حذف الحركة؟')){day().activities
 function pinWidget(){if(!Native.pinWidget())notice('لإضافة الودجت اضغط مطولاً على الشاشة الرئيسية واختر الودجت')}
 function openFromWidget(action){
   if(!ready()){go('settings');return}
+  if(action==='inbox'){go('today');openInbox();return}
   selected=today();expanded.clear();go('today');
   if(action==='summary'){expanded.add('energy');render();jump('summarySection')}
   if(action==='weight')openMeasures('weight');
@@ -158,12 +161,13 @@ function progressPage(){
   app.innerHTML='<div class="pageTitle"><h1>رحلتي</h1></div><section class="card"><small>الوزن الحالي</small>'+
     '<div class="bigNumber">'+decimal(w)+' <span>كجم</span></div><div class="quickStats">'+tile('الهدف',s.target?decimal(s.target)+' كجم':'معدل أسبوعي')+
     tile('التغير من البداية',(delta>0?'+':'')+decimal(delta)+' كجم')+'</div>'+btn('تسجيل الوزن',"openFromWidget('weight')",'primary')+'</section>'+
-    '<section class="card"><h2>اتجاه الوزن</h2>'+weightChart(r,n(s.target))+'</section>'+
+    calendarCard()+'<section class="card"><h2>اتجاه الوزن</h2>'+weightChart(r,n(s.target))+'</section>'+
     '<section class="card"><h2>القراءات السابقة</h2>'+(rows.length?rows.slice(0,5).join(''):'<p class="muted">لا توجد قراءات يومية بعد.</p>')+
     (rows.length>5?disclosure('history','عرض كل القراءات',rows.slice(5).join(''),'disclosure'):'')+'</section>'+
     '<section class="card">'+disclosure('metrics','تفاصيل الحساب','<div class="calc"><p>مؤشر كتلة الجسم <b>'+(w/(n(s.height)/100)**2).toFixed(1)+'</b></p>'+
     '<p>حرق الراحة <b>'+fmt(p.bmr)+'</b></p><p>الاحتياج المعتاد <b>'+fmt(p.tdee)+'</b></p><p>هدف الأكل <b>'+fmt(p.calories)+'</b></p>'+
     '<p>البروتين المقترح <b>'+fmt(p.protein)+' جم</b></p></div>','disclosure')+'</section>';
 }
+ensureCategories();ensureEngagement();
 if(ready())save();
 render();

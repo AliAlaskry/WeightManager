@@ -7,12 +7,12 @@ import java.util.Locale;
 
 /** Read-only widget projection of the same SQLite document used by the app. */
 final class WidgetSummary {
-    final String weight, detail, net, energy, stats;
+    final String weight, detail, net, energy, stats, coach, route;
     final int progress;
     final boolean surplus, available;
 
     private WidgetSummary(String weight, String detail, String net, String energy,
-                          String stats, int progress, boolean surplus, boolean available) {
+                          String stats, int progress, boolean surplus, boolean available, String coach, String route) {
         this.weight = weight;
         this.detail = detail;
         this.net = net;
@@ -21,6 +21,8 @@ final class WidgetSummary {
         this.progress = progress;
         this.surplus = surplus;
         this.available = available;
+        this.coach = coach;
+        this.route = route;
     }
 
     static WidgetSummary from(String raw, String today) throws Exception {
@@ -42,7 +44,7 @@ final class WidgetSummary {
         String detail = !date.isEmpty() ? "آخر قياس · " + date : weight > 0 ? "الوزن الابتدائي" : "افتح التطبيق للبدء";
         JSONObject summary = state.optJSONObject("widgetSummary");
         if (summary == null) return new WidgetSummary(weightText, detail, "افتح التطبيق لتحديث الملخص",
-            "", "", 0, false, false);
+            "", "", 0, false, false, "افتح التطبيق للبدء", "summary");
         boolean current = today.equals(summary.optString("date"));
         double calories = current ? summary.optDouble("cal", 0) : 0;
         double goal = current ? summary.optDouble("goal", 0)
@@ -59,12 +61,16 @@ final class WidgetSummary {
             current ? summary.optDouble("km", 0) : 0, current ? summary.optDouble("water", 0) : 0,
             current ? summary.optDouble("sleep", 0) : 0);
         int progress = goal > 0 ? (int)Math.min(100, Math.max(0, calories / goal * 100)) : 0;
-        return new WidgetSummary(weightText, detail, netText, energy, stats, progress, net > 0.5, true);
+        String coach = current ? summary.optString("coach", "سجل وجبة") : "سجل وجبة";
+        String route = current ? summary.optString("route", "food") : "food";
+        if (!java.util.Arrays.asList("food", "water", "summary").contains(route)) route = "summary";
+        return new WidgetSummary(weightText, detail, netText, energy, stats, progress, net > 0.5, true, coach, route);
     }
 
     static String today() { return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date()); }
     private static String format(String pattern, Object... values) { return String.format(Locale.US, pattern, values); }
     static WidgetSummary empty() {
-        return new WidgetSummary("سجّل وزنك", "افتح التطبيق للبدء", "صافي الطاقة", "", "", 0, false, false);
+        return new WidgetSummary("سجّل وزنك", "افتح التطبيق للبدء", "صافي الطاقة", "", "", 0, false, false,
+            "افتح التطبيق للبدء", "summary");
     }
 }

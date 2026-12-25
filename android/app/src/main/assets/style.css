@@ -78,3 +78,37 @@ dialog::backdrop{background:#122d2580}#sheetBody{padding:16px 18px calc(18px + e
   nav button{flex:0 0 auto;min-height:66px;width:100%}
   .toast{bottom:24px}
 }
+
+.coachCard{position:relative;display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:9px;
+  background:linear-gradient(125deg,#e2f3e8,#f7f5e6);border:1px solid #cce5d4;border-radius:20px;
+  padding:15px;margin:12px 0;color:#17483b}
+.inboxButton{margin-inline-start:auto;background:transparent;color:var(--deep);position:relative;padding:8px;min-height:38px}
+.inboxButton svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.inboxButton i{display:none;position:absolute;top:5px;right:6px;width:8px;height:8px;border-radius:50%;background:#b47a28}
+.inboxButton.unread i{display:block}.inboxMessage{background:var(--soft);border-radius:14px;padding:14px;margin-bottom:12px}
+.coachSpark{width:42px;height:42px;display:grid;place-items:center;border-radius:15px;background:#206849;color:#fbe6a8;font-size:27px}
+.coachCard h2{font-size:17px;margin:0}.coachCard p{font-size:13px;line-height:1.55;margin:2px 0}
+.coachButton{background:#fff;color:#20583e;border:1px solid #c1dbca;font-size:13px;padding:7px 10px;min-height:38px}
+.coachFoot,.levelTrack{grid-column:1/-1}.coachFoot{display:flex;justify-content:space-between;font-size:12px;color:#39634c}
+.levelTrack{height:5px;border-radius:8px;background:#cde2d3;overflow:hidden}.levelTrack i{display:block;height:100%;background:#27865b;border-radius:8px}
+.calendarHead{display:flex;justify-content:space-between;align-items:center;margin:10px 0}
+.calendarGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center}
+.calendarGrid small{padding:4px 0}.calDay{min-width:0;min-height:38px;padding:4px;border-radius:10px;color:#34473b;background:#edf0ed}
+.calDay.complete,.calendarLegend .complete{background:#287b52;color:white}
+.calDay.partial,.calendarLegend .partial{background:#cbe8d4;color:#17483b}
+.calDay.future{background:transparent;color:#86918a;opacity:.55}.calDay.current{outline:2px solid #b47a28;outline-offset:1px}
+.calendarLegend{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:var(--muted)}
+.calendarLegend span{display:flex;align-items:center;gap:5px}.calendarLegend i{display:inline-block;width:11px;height:11px;border-radius:3px}
+.calendarLegend .empty{background:#edf0ed;border:1px solid #cdd5ce}
+.libraryGroup{padding:12px 0;border-bottom:1px solid var(--line)}.libraryGroup small{display:block}
+.dangerButton{background:#963e31;color:white}
+.checkLabel{display:flex;align-items:center;gap:10px}.checkLabel input{width:20px;height:20px}
+.undoBar,.celebration{position:fixed;z-index:25;box-shadow:0 5px 24px #163c3040}
+.undoBar{bottom:85px;left:12px;right:12px;display:flex;align-items:center;justify-content:space-between;background:#173e30;color:white;border-radius:14px;padding:8px 14px}
+.undoBar button{color:#17483b;background:white}
+.celebration{top:18%;left:50%;transform:translateX(-50%);background:#17483b;color:white;border:1px solid #a3d9af;
+  border-radius:22px;padding:18px 28px;text-align:center;display:grid;gap:3px;pointer-events:none;animation:celebrateIn .35s ease-out}
+.celebration span{font-size:32px;color:#f5d489}.celebration small{color:#d1e5d8}
+@keyframes celebrateIn{from{opacity:0;transform:translateX(-50%) scale(.8)}to{opacity:1;transform:translateX(-50%) scale(1)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
+@media(max-width:390px){.coachCard{grid-template-columns:36px 1fr}.coachSpark{width:35px;height:35px}.coachButton{grid-column:2;justify-self:start}}

@@ -22,9 +22,14 @@ final class WidgetRenderer {
         view.setTextColor(R.id.widget_net, summary.surplus ? 0xffefbc78 : 0xffffffff);
         view.setTextViewText(R.id.widget_energy, summary.energy);
         view.setTextViewText(R.id.widget_stats, summary.stats);
+        view.setTextViewText(R.id.widget_coach, "✦  " + summary.coach + "  ‹");
+        Intent suggestion = new Intent(context, MainActivity.class)
+            .setAction("com.weightmanager.app.WIDGET_" + summary.route)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        view.setOnClickPendingIntent(R.id.widget_coach, pending(context, 20, suggestion));
         view.setProgressBar(R.id.widget_progress, 100, summary.progress, false);
         int height = options == null ? 300 : options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 300);
-        boolean compact = height < 275;
+        boolean compact = height < 310;
         view.setViewVisibility(R.id.widget_detail, compact ? View.GONE : View.VISIBLE);
         view.setViewVisibility(R.id.widget_stats, compact ? View.GONE : View.VISIBLE);
         view.setViewVisibility(R.id.widget_progress, summary.available ? View.VISIBLE : View.GONE);
