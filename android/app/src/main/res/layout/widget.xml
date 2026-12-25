@@ -1,0 +1,7 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+ android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
+ android:layoutDirection="rtl" android:padding="16dp" android:background="#17483B">
+ <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="رفيق الوزن" android:textColor="#B7E4D0" android:textSize="14sp"/>
+ <TextView android:id="@+id/widget_weight" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="سجّل وزنك" android:textColor="#FFFFFF" android:textSize="22sp"/>
+ <TextView android:id="@+id/widget_detail" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="افتح التطبيق للبدء" android:textColor="#FFFFFF" android:textSize="13sp"/>
+</LinearLayout>

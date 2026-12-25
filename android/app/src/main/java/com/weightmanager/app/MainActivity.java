@@ -1,0 +1,92 @@
+package com.weightmanager.app;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.os.Bundle;
+import android.webkit.*;
+import android.net.Uri;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import org.json.JSONObject;
+
+public class MainActivity extends Activity {
+    private WebView web;
+    private Store store;
+    private String pendingExport;
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        store = new Store(this);
+        web = new WebView(this);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setAllowFileAccess(true);
+        s.setAllowContentAccess(false);
+        s.setBlockNetworkLoads(true);
+        s.setAllowFileAccessFromFileURLs(false);
+        s.setAllowUniversalAccessFromFileURLs(false);
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
+        });
+        web.setWebChromeClient(new WebChromeClient());
+        web.addJavascriptInterface(new Bridge(), "Native");
+        web.setOnApplyWindowInsetsListener((view, insets) -> {
+            view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            return insets.consumeSystemWindowInsets();
+        });
+        setContentView(web);
+        web.loadUrl("file:///android_asset/index.html");
+    }
+    public final class Bridge {
+        @JavascriptInterface public String read() { return store.read(); }
+        @JavascriptInterface public boolean write(String json) {
+            try {
+                store.write(json);
+                runOnUiThread(() -> WeightWidget.refresh(MainActivity.this));
+                return true;
+            } catch (Exception e) { return false; }
+        }
+        @JavascriptInterface public void exportJson(String json) {
+            runOnUiThread(() -> {
+                pendingExport = json;
+                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json")
+                    .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE, "weightmanager-backup.json");
+                startActivityForResult(i, 10);
+            });
+        }
+        @JavascriptInterface public void importJson() {
+            runOnUiThread(() -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .setType("application/json").addCategory(Intent.CATEGORY_OPENABLE), 11));
+        }
+    }
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (result != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        try {
+            if (request == 10 && pendingExport != null) {
+                try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+                    out.write(pendingExport.getBytes(StandardCharsets.UTF_8));
+                }
+                pendingExport = null;
+            } else if (request == 11) {
+                StringBuilder b = new StringBuilder();
+                try (BufferedReader r = new BufferedReader(new InputStreamReader(getContentResolver().openInputStream(uri), StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = r.readLine()) != null) {
+                        b.append(line);
+                        if (b.length() > 16000000) throw new IOException("File too large");
+                    }
+                }
+                new JSONObject(b.toString());
+                web.evaluateJavascript("receiveBackup(" + JSONObject.quote(b.toString()) + ")", null);
+            }
+        } catch (Exception e) {
+            web.evaluateJavascript("alert('تعذر قراءة أو حفظ النسخة')", null);
+        }
+    }
+    @Override public void onBackPressed() {
+        web.evaluateJavascript("goBack()", result -> { if (!"true".equals(result)) super.onBackPressed(); });
+    }
+    @Override protected void onDestroy() { store.close(); super.onDestroy(); }
+}
