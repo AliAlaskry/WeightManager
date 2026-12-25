@@ -1,58 +1,87 @@
-// Self-reported daily goals. Each goal can award XP once per day.
-const goalXp=40,levelXp=200;
+// Fixed, optional challenges. Claims are self-reported and credited once per period.
+const goalXp=40;
+const challengeCatalog=Object.freeze([
+  {id:'plan',period:'daily',name:'خططت لوجباتي',xp:20},
+  {id:'move',period:'daily',name:'تحركت 5 دقائق أو أكثر',xp:20},
+  {id:'review',period:'daily',name:'راجعت يومي',xp:10},
+  {id:'water',period:'daily',name:'شربت الماء بانتظام',xp:15},
+  {id:'sleep',period:'daily',name:'اهتممت بروتين نومي',xp:15},
+  {id:'protein',period:'daily',name:'أضفت مصدراً للبروتين لوجباتي',xp:20},
+  {id:'weeklyMove',period:'weekly',name:'تحركت في 3 أيام هذا الأسبوع',xp:60},
+  {id:'weeklyPlan',period:'weekly',name:'خططت للوجبات في 3 أيام',xp:50},
+  {id:'weeklyReview',period:'weekly',name:'راجعت اتجاه أسبوعي',xp:40},
+  {id:'monthlyReview',period:'monthly',name:'راجعت تقدمي خلال الشهر',xp:100},
+  {id:'monthlyRoutine',period:'monthly',name:'حافظت على روتين أختاره معظم الشهر',xp:120}
+]);
+const periodLabels={daily:'يومية',weekly:'أسبوعية',monthly:'شهرية'};
+function challengePeriod(period,key=today()){
+  if(period==='daily')return 'd:'+key;
+  if(period==='monthly')return 'm:'+key.slice(0,7);
+  const d=new Date(key+'T12:00:00');d.setDate(d.getDate()-(d.getDay()+1)%7);return 'w:'+dateKey(d);
+}
 function ensureHabitGoals(){
-  if(!Array.isArray(state.habitGoals))state.habitGoals=[
-    {id:'plan',name:'خططت لوجباتي',xp:20},
-    {id:'move',name:'تحركت 5 دقائق أو أكثر',xp:20},
-    {id:'review',name:'راجعت يومي',xp:10}
-  ];
-}
-function habitChecks(d){return d?.habitChecks||{}}
-function habitXpTotal(){
-  return Object.entries(state.days).filter(([k])=>k<=today()).reduce((sum,[,d])=>
-    sum+Object.values(habitChecks(d)).reduce((v,c)=>v+Math.max(0,Math.min(100,n(c.xp))),0),0);
-}
-function toggleHabit(i){
-  const g=state.habitGoals[i];if(!g)return;const id=g.id;
-  const d=day();if(!d.habitChecks)d.habitChecks={};
-  const checked=!!d.habitChecks[id],before=engagementStats().level;
-  if(checked)delete d.habitChecks[id];else d.habitChecks[id]={name:g.name,xp:g.xp};
-  if(save()){
-    render();
-    const level=engagementStats().level;
-    notice(checked?'تم إلغاء الإنجاز':level>before?'مبروك! وصلت للمستوى '+level:'أحسنت! +'+g.xp+' XP');
+  if(state.challengeSchema===1&&Array.isArray(state.challengeClaims)&&Array.isArray(state.selectedChallenges))return;
+  const old=Array.isArray(state.habitGoals)?state.habitGoals:null;
+  const known=new Set(challengeCatalog.map(g=>g.id));
+  state.selectedChallenges=[...new Set([...(old?old.filter(g=>known.has(g.id)).map(g=>g.id):['plan','move','review']),
+    'weeklyMove','weeklyReview','monthlyReview'])];
+  state.challengeClaims=[];
+  // Preserve credits already earned, including goals that are no longer offered.
+  for(const [date,d] of Object.entries(state.days)){
+    if(date>today())continue;
+    for(const [id,c] of Object.entries(d.habitChecks||{})){
+      const xp=Math.max(0,Math.min(100,n(c?.xp)));
+      if(xp)state.challengeClaims.push({id,date,period:'d:'+date,xp,legacy:true});
+    }
   }
+  state.challengeSchema=1;
+}
+function claimFor(g,key=today()){
+  const period=challengePeriod(g.period,key);
+  return state.challengeClaims.find(c=>c.id===g.id&&c.period===period);
+}
+function claimChallenge(i){
+  const g=challengeCatalog[i];if(!g||!state.selectedChallenges.includes(g.id)||pausedOn(today()))return;
+  const period=challengePeriod(g.period),index=state.challengeClaims.findIndex(c=>c.id===g.id&&c.period===period);
+  if(index>=0)state.challengeClaims.splice(index,1);
+  else state.challengeClaims.push({id:g.id,period,date:today(),xp:g.xp});
+  if(save()){render();notice(index>=0?'تم إلغاء الإنجاز':'أحسنت! +'+g.xp+' XP')}
+}
+let challengeDraft=null;
+function selectChallenge(i,enabled){
+  const g=challengeCatalog[i];if(!g)return;
+  if(!challengeDraft)return;
+  if(enabled)challengeDraft.add(g.id);else challengeDraft.delete(g.id);
+}
+function manageChallenges(){
+  challengeDraft=new Set(state.selectedChallenges);
+  sheet('اختر أهدافك','<p class="muted">اختر الأهداف التي تناسبك. النقاط ثابتة لكل هدف، ويمكنك تغيير اختيارك لاحقاً.</p>'+
+    Object.entries(periodLabels).map(([p,label])=>'<h3>أهداف '+label+'</h3>'+
+      challengeCatalog.map((g,i)=>g.period===p?'<label class="challengeChoice"><input type="checkbox" '+
+        (state.selectedChallenges.includes(g.id)?'checked':'')+' onchange="selectChallenge('+i+',this.checked)"><span>'+esc(g.name)+
+        '</span><small>+'+fmt(g.xp)+' XP</small></label>':'').join('')).join('')+
+    btn('تم','finishChallengeSelection()','primary'));
+}
+function finishChallengeSelection(){
+  if(!challengeDraft)return;state.selectedChallenges=[...challengeDraft];challengeDraft=null;
+  if(save()){closeSheet();render();notice('تم تحديث أهدافك')}
+}
+function dailyChallengeProgress(){
+  const daily=challengeCatalog.filter(g=>g.period==='daily'&&state.selectedChallenges.includes(g.id));
+  return {total:daily.length,done:daily.filter(g=>claimFor(g)).length};
 }
 function habitCard(){
-  const checks=habitChecks(day()),goals=state.habitGoals;
-  return '<section class="card habitCard"><div class="sectionHead"><div><small>إنجازاتك اليومية</small><h2>أهداف اليوم</h2></div>'+
-    btn('تعديل الأهداف','manageHabits()','quiet')+'</div>'+
-    (goals.length?goals.map((g,i)=>'<button type="button" class="habitRow '+(checks[g.id]?'checked':'')+
-      '" aria-pressed="'+!!checks[g.id]+'" onclick="toggleHabit('+i+')"><span class="habitCheck">'+
-      (checks[g.id]?'✓':'+')+'</span><b>'+esc(g.name)+'</b><small>+'+fmt(checks[g.id]?.xp??g.xp)+' XP</small></button>').join(''):
-      '<p class="muted">أضف هدفاً يناسب يومك.</p>')+'</section>';
-}
-function manageHabits(){
-  sheet('أهدافك اليومية','<p class="muted">اختر أهدافاً مناسبة وحدد XP لكل هدف. تُحفظ نقاط الإنجازات السابقة كما كانت.</p>'+
-    state.habitGoals.map((g,i)=>'<div class="listRow"><div><b>'+esc(g.name)+'</b><small>'+fmt(g.xp)+' XP</small></div>'+
-      btn('تعديل','editHabit('+i+')','quiet')+'</div>').join('')+
-    btn('+ هدف جديد','editHabit(-1)','primary'));
-}
-function editHabit(i){
-  const g=state.habitGoals[i];
-  sheet(g?'تعديل الهدف':'هدف جديد','<form onsubmit="saveHabit(event,'+i+')">'+
-    field('name','اسم الهدف',g?.name||'','text','required maxlength="60"')+
-    field('xp','نقاط الإنجاز XP',g?.xp||20,'number','required min="5" max="100" step="5"')+
-    '<div class="actions"><button>حفظ الهدف</button>'+(g?btn('حذف الهدف','deleteHabit('+i+')','danger'):'')+'</div></form>');
-}
-function saveHabit(e,i){
-  e.preventDefault();const f=new FormData(e.target),name=String(f.get('name')).trim(),xp=Number(f.get('xp'));
-  if(!name||!Number.isInteger(xp)||xp<5||xp>100||xp%5!==0){notice('راجع اسم الهدف والنقاط');return}
-  if(state.habitGoals.some((g,j)=>j!==i&&g.name===name)){notice('الهدف موجود بالفعل');return}
-  if(i<0)state.habitGoals.push({id:uniqueId(),name,xp});else Object.assign(state.habitGoals[i],{name,xp});
-  if(save()){render();notice('تم حفظ الهدف')}
-}
-function deleteHabit(i){
-  if(!state.habitGoals[i]||!confirm('حذف الهدف؟ ستبقى نقاط الإنجازات السابقة.'))return;
-  state.habitGoals.splice(i,1);if(save()){render();notice('تم حذف الهدف')}
+  const goals=challengeCatalog.map((g,i)=>[g,i]).filter(([g])=>state.selectedChallenges.includes(g.id));
+  return '<section class="card habitCard"><div class="sectionHead"><div><small>إنجازاتك</small><h2>أهدافك المختارة</h2></div>'+
+    btn('اختيار الأهداف','manageChallenges()','quiet')+'</div>'+
+    (pausedOn(today())?'<p class="muted">الأهداف متوقفة مؤقتاً أثناء إيقاف الاستمرارية.</p>':'')+
+    (goals.length?Object.entries(periodLabels).map(([p,label])=>{
+      const group=goals.filter(([g])=>g.period===p);if(!group.length)return '';
+      return '<h3>'+label+'</h3>'+group.map(([g,i])=>{
+        const c=claimFor(g);
+        return '<button type="button" class="habitRow '+(c?'checked':'')+'" aria-pressed="'+!!c+'" '+(pausedOn(today())?'disabled':'')+' onclick="claimChallenge('+i+')">'+
+          '<span class="habitCheck">'+(c?'✓':'+')+'</span><b>'+esc(g.name)+'</b><small>+'+fmt(c?.xp??g.xp)+' XP</small></button>';
+      }).join('');
+    }).join(''):'<p class="muted">اختر هدفاً جاهزاً للبدء.</p>')+
+    '<small class="muted">تتجدد الأهداف اليومية كل يوم، والأسبوعية السبت، والشهرية أول الشهر.</small></section>';
 }

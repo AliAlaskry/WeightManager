@@ -16,19 +16,20 @@ final class WidgetRenderer {
 
     static RemoteViews render(Context context, WidgetSummary summary, Bundle options) {
         RemoteViews view = new RemoteViews(context.getPackageName(), R.layout.widget);
-        view.setTextViewText(R.id.widget_level, "مستوى " + summary.level);
-        view.setTextViewText(R.id.widget_streak, summary.current ? "🔥  " + summary.streak + " يوم استمرارية" : "رحلتك مستمرة");
+        view.setTextViewText(R.id.widget_streak_xp, summary.streakXp + " XP");
+        view.setTextViewText(R.id.widget_streak, summary.paused ? "الاستمرارية متوقفة مؤقتاً" : "🔥  " + summary.streak + " يوم استمرارية");
         view.setTextViewText(R.id.widget_message, summary.message);
-        view.setTextViewText(R.id.widget_xp, summary.remaining + " XP للمستوى التالي · أفضل استمرارية " + summary.best);
+        view.setTextViewText(R.id.widget_xp, "XP اليوم " + summary.todayXp + " · أهداف يومية " +
+            summary.dailyDone + "/" + summary.dailyTotal + " · أفضل استمرارية " + summary.best);
         view.setTextViewText(R.id.widget_coach, "✦  " + summary.action + "  ‹");
         Intent suggestion = new Intent(context, MainActivity.class)
             .setAction("com.weightmanager.app.WIDGET_" + summary.route)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         view.setOnClickPendingIntent(R.id.widget_coach, pending(context, 20, suggestion));
-        view.setProgressBar(R.id.widget_progress, 200, summary.progress, false);
+        view.setProgressBar(R.id.widget_progress, Math.max(1, summary.dailyTotal), summary.dailyDone, false);
         int height = options == null ? 300 : options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 300);
         view.setViewVisibility(R.id.widget_message, height < 285 ? View.GONE : View.VISIBLE);
-        view.setViewVisibility(R.id.widget_progress, summary.available ? View.VISIBLE : View.GONE);
+        view.setViewVisibility(R.id.widget_progress, summary.available && summary.dailyTotal > 0 ? View.VISIBLE : View.GONE);
         for (int i = 0; i < BUTTONS.length; i++) {
             Intent intent = new Intent(context, MainActivity.class)
                 .setAction("com.weightmanager.app.WIDGET_" + ROUTES[i])

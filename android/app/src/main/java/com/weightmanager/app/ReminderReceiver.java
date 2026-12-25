@@ -26,6 +26,7 @@ public class ReminderReceiver extends BroadcastReceiver {
             if (raw.isEmpty()) return;
             JSONObject state = new JSONObject(raw);
             if (state.optJSONObject("settings") == null || state.optJSONObject("settings").optDouble("weight", 0) <= 0) return;
+            if (PauseWindow.contains(state, WidgetSummary.today())) return;
             JSONObject days = state.optJSONObject("days");
             JSONObject day = days == null ? null : days.optJSONObject(WidgetSummary.today());
             if (day != null && day.optJSONObject("energyClose") != null) return;

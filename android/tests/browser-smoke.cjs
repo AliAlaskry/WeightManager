@@ -15,14 +15,16 @@ try{
     try{
       const check=(v,m)=>{if(!v)throw Error(m)};
       check(document.querySelector('.coachCard'),'coach');
-      check(document.querySelectorAll('.habitRow').length===3,'daily goals');
-      toggleHabit(0);check(document.querySelector('.habitRow.checked'),'goal check');toggleHabit(0);
-      editHabit(0);
-      const xp=document.querySelector('#sheet [name=xp]');
+      check(document.querySelectorAll('.habitRow').length>=3,'challenge goals');
+      claimChallenge(0);check(document.querySelector('.habitRow.checked'),'goal check');claimChallenge(0);
+      manageChallenges();check(document.querySelectorAll('.challengeChoice').length>=9,'catalog');closeSheet();
+      startPause();check(pausedOn(today()),'pause');resumePause();check(!pausedOn(today()),'resume');
+      go('settings');
+      const xp=document.querySelector('input[name=age]');
       xp.value='١٢٣';xp.dispatchEvent(new Event('input',{bubbles:true}));
       check(xp.value==='123'&&!xp.checkValidity(),'numeric validation');
       xp.value='25';xp.dispatchEvent(new Event('input',{bubbles:true}));
-      check(xp.checkValidity(),'valid input');closeSheet();
+      check(xp.checkValidity(),'valid input');
       go('progress');check(document.querySelectorAll('.calDay').length>=28,'calendar');
       go('food');check(document.querySelectorAll('.libraryGroup').length>0,'categories');
       check(document.querySelector('.libraryGroup details'),'foldout');
@@ -45,7 +47,7 @@ try{
       check(document.querySelectorAll('.coachOptions button').length===3,'walking suggestions');
       quickWalk(5);check(document.querySelector('#moveForm [name=amount]').value==='5','quick walk');closeSheet();
       openInbox();check(document.querySelector('#sheet').open,'inbox');closeSheet();
-      go('progress');check(document.querySelector('.levelHint'),'personal level');
+      go('progress');check(document.querySelector('.streakHint'),'personal streak');
       go('settings');openReminder();check(document.querySelector('input[type=time]'),'reminders');
       document.body.insertAdjacentHTML('beforeend','<pre id="testResult">PASS</pre>');
     }catch(e){document.body.insertAdjacentHTML('beforeend','<pre id="testResult">FAIL '+e.message+'</pre>')}

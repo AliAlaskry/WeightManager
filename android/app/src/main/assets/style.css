@@ -88,13 +88,13 @@ dialog::backdrop{background:#122d2580}#sheetBody{padding:16px 18px calc(18px + e
 .inboxButton.unread i{display:block}.inboxMessage{background:var(--soft);border-radius:14px;padding:14px;margin-bottom:12px}
 .coachSpark{width:42px;height:42px;display:grid;place-items:center;border-radius:15px;background:#206849;color:#fbe6a8;font-size:27px}
 .coachCard h2{font-size:17px;margin:0}.coachCard p{font-size:13px;line-height:1.55;margin:2px 0}
-.coachButton{background:#fff;color:#20583e;border:1px solid #c1dbca;font-size:13px;padding:7px 10px;min-height:38px}
-.coachFoot,.levelTrack{grid-column:1/-1}.coachFoot{display:flex;justify-content:space-between;font-size:12px;color:#39634c}
-.levelHint{grid-column:1/-1}
+.coachFoot{grid-column:1/-1;display:flex;justify-content:space-between;font-size:12px;color:#39634c}
+.streakHint{grid-column:1/-1}
+.challengeChoice{display:flex;align-items:center;gap:9px;padding:7px 0;border-bottom:1px solid var(--line)}
+.challengeChoice input{width:20px;height:20px;min-height:0;margin:0}.challengeChoice span{flex:1}
 .motivationHero{background:linear-gradient(120deg,#17483b,#25674d);border-color:#25674d;color:white;padding:18px}
 .motivationHero .coachSpark{background:#ffffff20;color:#ffe5a6}
 .motivationHero small,.motivationHero p,.motivationHero .coachFoot{color:#d7eade}
-.motivationHero .levelTrack{background:#ffffff30}.motivationHero .levelTrack i{background:#f4d28d}
 .priorityTitle{margin:18px 0 6px}.todayCoachNote{display:flex;align-items:center;justify-content:space-between;gap:8px;
   border:1px solid var(--line);border-radius:14px;padding:12px;background:white;margin:10px 0}
 .todayCoachNote p,.patternsCard p{font-size:14px;margin:4px 0;line-height:1.6}
@@ -103,7 +103,6 @@ dialog::backdrop{background:#122d2580}#sheetBody{padding:16px 18px calc(18px + e
 .coachOptions button{font-size:13px;min-height:38px}
 .coachOptions button small{font-size:11px;color:var(--muted)}
 .patternsCard{border-inline-start:4px solid #b7a376}
-.levelTrack{height:5px;border-radius:8px;background:#cde2d3;overflow:hidden}.levelTrack i{display:block;height:100%;background:#27865b;border-radius:8px}
 .calendarHead{display:flex;justify-content:space-between;align-items:center;margin:10px 0}
 .calendarGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center}
 .calendarGrid small{padding:4px 0}.calDay{min-width:0;min-height:38px;padding:4px;border-radius:10px;color:#34473b;background:#edf0ed}
@@ -128,7 +127,7 @@ dialog::backdrop{background:#122d2580}#sheetBody{padding:16px 18px calc(18px + e
 .celebration span{font-size:32px;color:#f5d489}.celebration small{color:#d1e5d8}
 @keyframes celebrateIn{from{opacity:0;transform:translateX(-50%) scale(.8)}to{opacity:1;transform:translateX(-50%) scale(1)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
-@media(max-width:390px){.coachCard{grid-template-columns:36px 1fr}.coachSpark{width:35px;height:35px}.coachButton{grid-column:2;justify-self:start}}
+@media(max-width:390px){.coachCard{grid-template-columns:36px 1fr}.coachSpark{width:35px;height:35px}}
 .goalCard{border-inline-start:4px solid #a8b9ad}
 .goalCard.achieved{border-inline-start-color:#287b52;background:#edf7ee}
 .goalCard.over,.goalCard.review{border-inline-start-color:#b47a28;background:#fff7e8}
@@ -137,6 +136,8 @@ dialog::backdrop{background:#122d2580}#sheetBody{padding:16px 18px calc(18px + e
 .calDay.over,.calendarLegend .over{background:#f3d49e;color:#624111}
 .calDay.review,.calendarLegend .review{background:#e7c6a9;color:#624111}
 .calDay.pending,.calendarLegend .pending{background:#cbe8d4;color:#17483b}
+.calDay.grace,.calendarLegend .grace{background:#f4dfaf;color:#624111}
+.calDay.paused,.calendarLegend .paused{background:#dce5ee;color:#354e67}
 
 /* Quiet surfaces, clear hierarchy and generous touch targets. */
 :root{--bg:#f1f5f2;--line:#d7e5dc;--soft:#e3f1e7;--green:#19664e}
@@ -156,6 +157,6 @@ input[data-number]{font-variant-numeric:tabular-nums;text-align:start}
 .habitRow small{color:var(--green);font-weight:bold;white-space:nowrap}
 .portionPreview{background:var(--soft);border-radius:12px;padding:12px;margin:10px 0;color:var(--deep);font-weight:bold}
 .unitRow{border:1px solid var(--line);border-radius:12px;padding:9px;margin:8px 0}
-.motivationHero .levelTrack{height:7px}.motivationHero{background:linear-gradient(125deg,#17483b,#286b50)}
+.motivationHero{background:linear-gradient(125deg,#17483b,#286b50)}
 .energyEmpty{background:#ffffff14;border-radius:12px;padding:12px;margin:9px 0;color:#d9efde}
 @media(max-width:380px){.habitRow{padding:8px}.coachOptions .actions{gap:4px}}

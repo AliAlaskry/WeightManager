@@ -6,7 +6,7 @@
    <ImageView android:layout_width="34dp" android:layout_height="34dp" android:src="@drawable/app_icon" android:contentDescription="@null"/>
    <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
      android:paddingStart="8dp" android:text="رفيق الوزن" android:textColor="#D9EFDE" android:textSize="14sp"/>
-   <TextView android:id="@+id/widget_level" android:layout_width="wrap_content" android:layout_height="wrap_content"
+   <TextView android:id="@+id/widget_streak_xp" android:layout_width="wrap_content" android:layout_height="wrap_content"
      android:textColor="#F6D58E" android:textSize="20sp" android:textStyle="bold"/>
  </LinearLayout>
  <TextView android:id="@+id/widget_streak" android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -15,7 +15,7 @@
    android:textColor="#D9EFDE" android:textSize="14sp"/>
  <ProgressBar android:id="@+id/widget_progress" style="?android:attr/progressBarStyleHorizontal"
    android:layout_width="match_parent" android:layout_height="9dp" android:layout_marginTop="5dp"
-   android:progressDrawable="@drawable/widget_progress" android:progressTint="#F6D58E" android:max="200"/>
+   android:progressDrawable="@drawable/widget_progress" android:progressTint="#F6D58E" android:max="100"/>
  <TextView android:id="@+id/widget_xp" android:layout_width="match_parent" android:layout_height="wrap_content"
    android:textColor="#D9EFDE" android:textSize="12sp"/>
  <TextView android:id="@+id/widget_coach" android:layout_width="match_parent" android:layout_height="wrap_content"

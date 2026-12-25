@@ -10,7 +10,7 @@ const ctx = vm.createContext({
   setTimeout() {}, clearTimeout() {}, Date, structuredClone, alert: m => {throw Error(m)}, confirm: () => true
 });
 for (const file of ['foods.js', 'domain.js', 'ui.js', 'metrics.js', 'interaction.js', 'energy-view.js',
-  'library.js','portions.js','goal-streak.js','goals.js','engagement.js','weekly.js','bulk.js','reminders.js','validation.js','dashboard.js']) {
+  'library.js','portions.js','goal-streak.js','goals.js','streaks.js','engagement.js','weekly.js','bulk.js','reminders.js','validation.js','dashboard.js']) {
   vm.runInContext(fs.readFileSync('android/app/src/main/assets/' + file, 'utf8'), ctx, {filename: file});
   if (file === 'domain.js') ctx.WM = ctx.window.WM;
 }
@@ -74,7 +74,7 @@ vm.runInContext("day().meals[0].items[0].g=200;save()",ctx);
 assert.equal(vm.runInContext("goalStatus(day())",ctx),'pending');
 assert.equal(vm.runInContext("!!day().energyClose",ctx),false);
 assert.equal(vm.runInContext("engagementStats().streak",ctx),0);
-assert.equal(vm.runInContext("bestGoalStreak()>=0",ctx),true);
+assert.equal(vm.runInContext("bestStreakStats().days>=0",ctx),true);
 assert.equal(vm.runInContext("weeklySummary().closed>=0",ctx),true);
 vm.runInContext("go('progress')",ctx);
 assert.match(elements['#app'].innerHTML,/تقويم الاستمرارية/);
@@ -88,9 +88,40 @@ assert.equal(vm.runInContext("normalizeDigits('۱۲٫۵')",ctx),'12.5');
 assert.equal(vm.runInContext("unitAmount(state.foods[0],'half',2)",ctx),80);
 assert.equal(vm.runInContext("state.foods.every(f=>unitsFor(f).length>=2&&unitsFor(f).every(u=>u.grams>0))",ctx),true);
 assert.equal(vm.runInContext("unitsFor(state.foods[0]).at(-1).id",ctx),'grams');
-const beforeXp=vm.runInContext("engagementStats().points",ctx);
-vm.runInContext("toggleHabit(0)",ctx);
-assert.equal(vm.runInContext("engagementStats().points",ctx),beforeXp+20);
-vm.runInContext("toggleHabit(0)",ctx);
-assert.equal(vm.runInContext("engagementStats().points",ctx),beforeXp);
+const beforeXp=vm.runInContext("engagementStats().todayXp",ctx);
+vm.runInContext("claimChallenge(0)",ctx);
+assert.equal(vm.runInContext("engagementStats().todayXp",ctx),beforeXp+20);
+vm.runInContext("claimChallenge(0);claimChallenge(6)",ctx);
+assert.equal(vm.runInContext("engagementStats().todayXp",ctx),beforeXp+60);
+assert.equal(vm.runInContext("state.challengeClaims.filter(c=>c.id==='weeklyMove').length",ctx),1);
+vm.runInContext("claimChallenge(6)",ctx);
+assert.equal(vm.runInContext("engagementStats().todayXp",ctx),beforeXp);
+assert.equal(vm.runInContext("challengePeriod('monthly','2026-12-25')",ctx),'m:2026-12');
+assert.equal(vm.runInContext(`(()=>{
+  const oldDays=state.days,oldClaims=state.challengeClaims;
+  try{
+    const keys=recentKeys(3);state.days={};state.challengeClaims=[];
+    for(const k of keys.slice(0,2)){
+      const d=blank();d.meals[0].items=[{id:'f0',g:100,snapshot:{cal:1800,p:10}}];
+      d.energyClose={fingerprint:foodFingerprint(d),baseTarget:2100,minimum:1500};state.days[k]=d;
+    }
+    state.challengeClaims=[{id:'plan',date:keys[0],xp:20},{id:'weeklyMove',date:keys[1],xp:60},
+      {id:'old',date:keys[2],xp:100}];
+    const s=engagementStats();return s.streak===2&&s.streakXp===160&&s.todayXp===60&&bestStreakStats().xp===160;
+  }finally{state.days=oldDays;state.challengeClaims=oldClaims}
+})()`,ctx),true);
+assert.equal(vm.runInContext(`(()=>{
+  const oldDays=state.days,oldClaims=state.challengeClaims,oldPauses=state.streakPauses;
+  try{
+    state.days={};state.challengeClaims=[];state.streakPauses=[];
+    for(const offset of [0,-2,-3,-5]){
+      const k=shiftKey(today(),offset),d=blank();
+      d.meals[0].items=[{id:'f0',g:100,snapshot:{cal:1800,p:10}}];
+      d.energyClose={fingerprint:foodFingerprint(d),baseTarget:2100,minimum:1500};state.days[k]=d;
+    }
+    const limited=engagementStats().streak===1;
+    state.streakPauses=[{start:shiftKey(today(),-1),end:today()}];
+    const s=engagementStats();return limited&&s.streak===4&&s.streakXp===160&&s.restDays===1;
+  }finally{state.days=oldDays;state.challengeClaims=oldClaims;state.streakPauses=oldPauses}
+})()`,ctx),true);
 console.log('Android web assets smoke tests passed');

@@ -23,11 +23,12 @@ function total(d){let calories=0,protein=0;for(const m of d.meals)for(const i of
 function save(){
   updateEngagement();
   const p=plan();if(p){const d=state.days[today()],t=d?dailyNumbers(d):null;state.widgetGoal=t?.adjusted??p.calories;
-    const coach=coachFor(d),engagement=engagementStats();
+    const coach=coachFor(d),engagement=engagementStats(),challenges=dailyChallengeProgress();
     state.widgetSummary={date:today(),goal:state.widgetGoal,base:p.bmr*1.2,proteinGoal:p.protein,cal:t?.calories||0,protein:t?.protein||0,
       minutes:t?.minutes||0,km:t?.km||0,water:n(d?.water),sleep:n(d?.sleep),exercise:t?.exercise||0,balance:t?.balance??-p.bmr*1.2,
-      coach:coach.action,route:coach.route,goalStatus:goalStatus(d),streak:engagement.streak,level:engagement.level,
-      xp:engagement.points,levelXp:levelXp,best:bestGoalStreak()}}
+      coach:coach.action,route:coach.route,goalStatus:goalStatus(d),streak:engagement.streak,
+      streakXp:engagement.streakXp,todayXp:engagement.todayXp,best:bestStreakStats().days,
+      dailyDone:challenges.done,dailyTotal:challenges.total,paused:engagement.paused}}
   const ok=Native.write(JSON.stringify(state));if(!ok)notice('تعذر الحفظ المحلي. صدّر نسخة احتياطية.');return ok
 }
 const field=(name,label,value='',type='number',attrs='')=>'<label>'+label+'<input name="'+name+'" type="'+(type==='number'?'text':type)+'" '+
@@ -118,6 +119,6 @@ function receiveBackup(raw){
     if(!x.settings||!Array.isArray(x.foods)||!x.days||typeof x.days!=='object'||!x.foods.every(f=>typeof f.id==='string'&&typeof f.name==='string'&&Number.isFinite(f.cal)&&Number.isFinite(f.p))||!Object.values(x.days).every(d=>Array.isArray(d.meals)&&d.meals.every(m=>Array.isArray(m.items))&&Array.isArray(d.activities)))throw Error();
     x=WM.migrate(x);if(!confirm('استبدال البيانات الحالية بالنسخة المستوردة؟'))return;
     if(!x.settings.weight)x.settings.weight=x.settings.start;
-    state=x;ensureCategories();ensureEngagement();if(save())go(ready()?'today':'settings');
+    state=x;ensureCategories();ensureHabitGoals();ensureStreakPolicy();ensureEngagement();if(save())go(ready()?'today':'settings');
   }catch(e){notice('ملف النسخة غير صالح')}
 }
