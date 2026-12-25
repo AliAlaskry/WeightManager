@@ -29,8 +29,6 @@ section[id],#summarySection,#wellnessSection{scroll-margin-top:52px}
 .energy small,.energy .muted{color:#d1e5d8}.energy .sectionHead h2{margin:0}
 .pill{background:#d9efde;color:var(--deep);font-size:12px;border-radius:30px;padding:4px 10px}
 .bigNumber{font-size:32px;font-weight:bold;line-height:1.35;margin:5px 0 0}.bigNumber span{font-size:16px;font-weight:normal}
-.bar{height:11px;border-radius:10px;background:#ffffff38;overflow:hidden;margin:12px 0;position:relative;direction:rtl}
-.bar i{display:block;height:100%;background:#8dd7a4;border-radius:10px}.bar em{position:absolute;top:0;bottom:0;width:3px;background:white}
 .energyStats{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:12px 0}
 .energyStats>div{background:#ffffff12;border-radius:10px;padding:8px}.energyStats small{font-size:11px}.energyStats b{font-size:19px}
 .energy .muted{font-size:13px}.disclosure{margin-top:8px}.disclosure>summary{font-weight:bold;color:var(--green);padding:7px 0}
@@ -43,22 +41,36 @@ summary{cursor:pointer;list-style:none}summary::-webkit-details-marker{display:n
 .meal{border-bottom:1px solid var(--line);padding:8px 0}.meal>summary{display:flex;justify-content:space-between;align-items:center;padding:5px 0;gap:8px}
 .chev{font-size:20px;color:var(--muted)}details[open]>summary .chev{transform:rotate(180deg)}
 .actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:8px 0}.actions button{min-height:38px;font-size:14px;padding:7px 11px}
-.menu{position:relative;flex:none}.menu>summary{font-size:24px;color:var(--green);padding:3px 11px;line-height:1.4}
-.menu[open]>div{display:flex;gap:5px;flex-wrap:wrap;background:var(--soft);padding:6px;border-radius:10px}.menu button{font-size:13px;padding:6px 9px;min-height:34px}
 .chart{width:100%;height:auto;display:block;direction:ltr}.chartDates{display:flex;justify-content:space-between;direction:ltr}
 .floatingAction{position:sticky;bottom:78px;display:flex;justify-content:flex-end;pointer-events:none}.floatingAction button{pointer-events:auto}
 nav{position:fixed;bottom:0;left:0;right:0;z-index:5;display:flex;justify-content:center;gap:3px;background:white;border-top:1px solid var(--line);box-shadow:0 -3px 14px #193a3010;padding:5px 6px calc(5px + env(safe-area-inset-bottom))}
 nav button{flex:1;max-width:160px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:transparent;color:var(--muted);font-size:12px;padding:4px;min-height:54px}
 nav button.active{color:var(--deep);background:var(--soft);font-weight:bold}
 .icon{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-dialog{border:0;border-radius:20px 20px 0 0;padding:0;margin:auto auto 0;width:min(100%,540px);max-width:100%;max-height:88vh;color:var(--ink);background:white}
+dialog{position:fixed;inset:auto 0 0;border:0;border-radius:20px 20px 0 0;padding:0;margin:0 auto;width:min(100%,540px);max-width:100%;
+  max-height:calc(var(--visible-height,100vh) - 12px);overflow:auto;overscroll-behavior:contain;color:var(--ink);background:white}
 dialog::backdrop{background:#122d2580}#sheetBody{padding:16px 18px calc(18px + env(safe-area-inset-bottom))}
 .sheetHead{display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:0;background:white;z-index:1;padding:4px 0 8px}
 .results{max-height:45vh;overflow:auto}.preview{background:var(--soft);border-radius:10px;padding:10px}
 .librarySearch{position:sticky;top:5px;z-index:2;background:white;box-shadow:0 2px 6px #193a3010}
 .toast{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);z-index:10;background:var(--deep);color:white;border-radius:20px;padding:8px 16px;font-size:14px;max-width:90%;box-shadow:0 2px 12px #1233}
+.menuTrigger{background:transparent;color:var(--green);font-size:24px;line-height:1;min-width:40px;min-height:40px;padding:4px;flex:none}
+#actionMenu{position:fixed;z-index:20;background:white;border:1px solid var(--line);border-radius:12px;padding:5px;
+  min-width:145px;box-shadow:0 6px 24px #18392d30}
+#actionMenu button{display:block;width:100%;text-align:right;background:white;color:var(--ink);border-radius:8px;min-height:40px;padding:7px 12px}
+#actionMenu button.danger{color:#903e30}
+.netNumber{font-size:38px;font-weight:bold;line-height:1.3;margin-top:8px}
+.netNumber span{font-size:16px;font-weight:normal}.netMeaning{font-size:14px;color:#d1e5d8}
+.energy.surplus .netNumber{color:#f5cd96}
+.balanceTrack{position:relative;height:10px;border-radius:9px;background:#ffffff35;direction:ltr;margin:14px 0 3px}
+.balanceTrack i{position:absolute;top:0;height:100%;border-radius:8px}.balanceTrack .deficit{background:#8dd7a4}
+.balanceTrack .surplus{background:#e8ad68}.balanceTrack .neutral{background:transparent}
+.balanceTrack em{position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:white}
+.balanceLegend{display:flex;justify-content:space-between;direction:ltr;font-size:11px;color:#d1e5d8}
+.editing nav{display:none!important}.editing{padding-bottom:12px}
+#sheet form>button:last-child{position:sticky;bottom:0;box-shadow:0 -6px 10px white}
 [hidden]{display:none!important}
-@media(min-width:700px){main,.appHeader{padding-left:24px;padding-right:24px}.card{padding:20px}dialog{border-radius:20px;margin:auto}}
+@media(min-width:700px){main,.appHeader{padding-left:24px;padding-right:24px}.card{padding:20px}dialog{border-radius:20px;inset:0;margin:auto}}
 @media(min-width:900px){
   body{padding-bottom:0;padding-right:94px}
   nav{top:0;bottom:0;right:0;left:auto;width:94px;flex-direction:column;justify-content:flex-start;

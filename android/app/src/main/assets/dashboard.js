@@ -1,34 +1,5 @@
-const speeds={slow:3,normal:4.5,fast:5.5};
-const paceOptions=[['slow','هادئ · 3 كم/س'],['normal','متوسط · 4.5 كم/س'],['fast','سريع · 5.5 كم/س']];
 const expanded=new Set();
 const stamp=()=>selected+'T'+new Date().toTimeString().slice(0,8)+'.'+String(Date.now()%1000).padStart(3,'0');
-const signed=v=>(v>0?'+':'')+fmt(v);
-function movementValues(amount,mode,pace,weight,type='walk'){
-  const speed=speeds[pace]||4.5,minutes=mode==='distance'?amount/speed*60:amount;
-  const distance=mode==='distance'?amount:minutes*speed/60;
-  const mets={resistance:3.5,home:3,cycle:4};
-  const burn=type==='walk'?WM.walk(minutes,weight,pace):Math.max(0,minutes)*weight*((mets[type]||3)-1)*3.5/200;
-  return {minutes,distance:type==='walk'?distance:0,burn};
-}
-function activityValues(a){
-  if(a.type==='walk'||a.mode)return movementValues(n(a.amount),a.mode,a.pace,n(a.weight)||n(latest()),a.type);
-  return {minutes:n(a.minutes),distance:0,burn:Math.max(0,(types[a.type]||3)-1)*3.5*n(a.weight||latest())/200*n(a.minutes)};
-}
-function activityLabel(type){return ({walk:'مشي',resistance:'مقاومة',home:'حركة منزلية',cycle:'دراجة'})[type]||type}
-function dailyNumbers(d){
-  const t=total(d),moves=d.activities.map(activityValues);
-  const exercise=moves.reduce((s,x)=>s+x.burn,0),minutes=moves.reduce((s,x)=>s+x.minutes,0),km=moves.reduce((s,x)=>s+x.distance,0);
-  const p=plan(),base=p.bmr*1.2,expenditure=base+exercise,adjusted=p.calories+exercise;
-  return {...t,exercise,minutes,km,base,expenditure,target:p.calories,adjusted,remaining:adjusted-t.calories,
-    balance:t.calories-expenditure,proteinTarget:p.protein};
-}
-function eventsFor(d){
-  const events=[];
-  for(const m of d.meals)for(const i of m.items){const f=i.snapshot||food(i.id);
-    if(f)events.push({at:i.at||'',label:m.name+' · '+f.name,kind:'food',cal:n(i.g)*n(f.cal)/100})}
-  for(const a of d.activities)events.push({at:a.at||'',label:activityLabel(a.type),kind:'move',cal:activityValues(a).burn});
-  return events.sort((a,b)=>a.at.localeCompare(b.at));
-}
 function disclosure(key,head,body,cls=''){
   return '<details class="'+cls+'" data-key="'+esc(key)+'" '+(expanded.has(key)?'open':'')+
     ' ontoggle="remember(this)"><summary>'+head+'</summary>'+body+'</details>';
@@ -37,37 +8,14 @@ function remember(el){if(el.open)expanded.add(el.dataset.key);else expanded.dele
 function jump(id){document.getElementById(id)?.scrollIntoView({behavior:'smooth',block:'start'})}
 function dateLabel(k){return new Date(k+'T12:00:00').toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'})}
 function shiftDay(delta){const d=new Date(selected+'T12:00:00');d.setDate(d.getDate()+delta);selected=dateKey(d);editActivity=-1;expanded.clear();render()}
-function energyCard(d,t){
-  const scale=Math.max(1,t.adjusted,t.calories),pct=Math.min(100,t.calories/scale*100),goal=Math.min(100,t.adjusted/scale*100);
-  const result=t.balance< -0.5?'عجز متوقع':t.balance>0.5?'فائض متوقع':'توازن تقريبي';
-  const details='<div class="calc"><p>احتياج الحياة اليومية <b>'+fmt(t.base)+'</b></p><p>حرق النشاط الإضافي <b>'+fmt(t.exercise)+'</b></p>'+
-    '<p>الحرق المتوقع لنهاية اليوم <b>'+fmt(t.expenditure)+'</b></p><p>المأكول <b>'+fmt(t.calories)+'</b></p>'+
-    '<p>الصافي · الأكل − الحرق <b dir="ltr">'+signed(t.balance)+'</b></p>'+
-    '<p>هدف الأكل الأساسي <b>'+fmt(t.target)+'</b></p><p>هدف الأكل بعد النشاط <b>'+fmt(t.adjusted)+'</b></p>'+
-    '<small>الحرق تقدير تقريبي يشمل الحياة اليومية والحركة المسجلة مرة واحدة. هدف الأكل المعدل تقديري أيضاً.</small></div>';
-  const events=eventsFor(d);
-  const timeline=events.length?events.map(e=>'<div class="timelineRow '+e.kind+'"><span class="time">'+(e.at?esc(e.at.slice(11,16)):'بدون وقت')+
-    '</span><div><b>'+esc(e.label)+'</b><small>'+(e.kind==='food'?'أكل · +':'نشاط · حرق تقديري ')+fmt(e.cal)+' سعرة</small></div></div>').join(''):'<p class="muted">لا توجد أحداث مسجلة.</p>';
-  return '<section class="card energy" id="summarySection"><div class="sectionHead"><h2>طاقة اليوم</h2><span class="pill">'+result+'</span></div>'+
-    '<div class="bigNumber">'+fmt(t.calories)+' <span>/ '+fmt(t.adjusted)+' سعرة</span></div><small>المأكول / هدف الأكل بعد النشاط</small>'+
-    '<div class="bar" role="img" aria-label="تقدم المأكول نحو هدف الأكل المعدل"><i style="width:'+pct+'%"></i><em style="right:'+goal+'%"></em></div>'+
-    '<div class="energyStats"><div><small>'+(t.remaining>=0?'متبقي من الهدف المعدل':'فوق الهدف المعدل')+'</small><b>'+fmt(Math.abs(t.remaining))+'</b></div>'+
-    '<div><small>الحرق المتوقع</small><b>'+fmt(t.expenditure)+'</b></div><div><small>'+result+'</small><b>'+fmt(Math.abs(t.balance))+'</b></div></div>'+
-    '<p class="muted">'+(t.remaining>=0?'ضمن هدف الخطة بعد النشاط تقديرياً.':'فوق هدف الخطة المعدل بـ '+fmt(-t.remaining)+' سعرة تقديرياً.')+
-    ' '+(t.balance< -0.5?'أكلك المسجل أقل من حرق اليوم المتوقع.':t.balance>0.5?'أكلك المسجل أعلى من الحرق المتوقع.':'الأكل والحرق المتوقع متقاربان.')+
-    ' التقدير لنهاية اليوم، وحرق النشاط تقريبي.</p>'+
-    disclosure('energy','تفاصيل الحساب والأحداث',details+'<h3>تسلسل التسجيل</h3>'+timeline,'disclosure')+'</section>';
-}
 function mealCard(m,j){
   let c=0,p=0;for(const i of m.items){const f=i.snapshot||food(i.id);if(f){c+=n(i.g)*n(f.cal)/100;p+=n(i.g)*n(f.p)/100}}
   const head='<span><b>'+esc(m.name)+'</b><small>'+(m.items.length?fmt(c)+' سعرة · '+fmt(p)+' جم بروتين':'لم يسجل بعد')+'</small></span><span class="chev">⌄</span>';
   const items=m.items.map((i,k)=>{const f=i.snapshot||food(i.id);return '<div class="listRow"><div><b>'+esc(f?.name||'صنف')+
     '</b><small>'+esc(i.g)+' جم · '+fmt(n(i.g)*n(f?.cal)/100)+' سعرة</small></div>'+
-    '<details class="menu"><summary aria-label="إجراءات الطعام">⋮</summary><div>'+btn('تعديل','editItem('+j+','+k+')')+
-    btn('حذف','removeItem('+j+','+k+')','danger')+'</div></details></div>'}).join('');
+    menuButton([['تعديل','editItem',[j,k]],['حذف','removeItem',[j,k],true]],'إجراءات الطعام')+'</div>'}).join('');
   return disclosure('meal'+j,head,items+'<div class="actions">'+btn('+ إضافة طعام','openPicker('+j+')','primary')+
-    '<details class="menu"><summary aria-label="إجراءات الوجبة">⋮</summary><div>'+btn('تعديل الاسم','renameMeal('+j+')')+
-    btn('حذف الوجبة','deleteMeal('+j+')','danger')+'</div></details></div>','meal');
+    menuButton([['تعديل الاسم','renameMeal',[j]],['حذف الوجبة','deleteMeal',[j],true]],'إجراءات الوجبة')+'</div>','meal');
 }
 function todayPage(){
   const d=day(),t=dailyNumbers(d);
@@ -81,10 +29,10 @@ function todayPage(){
     '<section class="card" id="foodSection"><div class="sectionHead"><h2>الوجبات</h2>'+btn('+ طعام','quickFood()','primary')+'</div>'+
     d.meals.map(mealCard).join('')+'<div class="actions">'+btn('+ وجبة','addMeal()')+'</div></section>'+
     '<section class="card" id="movementSection"><div class="sectionHead"><h2>الحركة</h2>'+btn('+ تسجيل حركة','openMove()','primary')+'</div>'+
-    (d.activities.length?d.activities.map((a,i)=>{const v=activityValues(a);return disclosure('move'+i,
+    (d.activities.length?d.activities.map((a,i)=>{const v=activityValues(a,latest());return disclosure('move'+i,
       '<span><b>'+esc(activityLabel(a.type))+'</b><small>'+decimal(v.minutes)+' دقيقة'+(v.distance?' · '+decimal(v.distance)+' كم':'')+
       ' · حرق تقديري '+fmt(v.burn)+'</small></span><span class="chev">⌄</span>',
-      '<div class="actions">'+btn('تعديل','openMove('+i+')')+btn('حذف','removeActivity('+i+')','danger')+'</div>','meal')}).join(''):
+      '<div class="actions">'+menuButton([['تعديل','openMove',[i]],['حذف','removeActivity',[i],true]],'إجراءات الحركة')+'</div>','meal')}).join(''):
       '<p class="muted">لم تسجل حركة بعد.</p>')+'</section>'+
     '<div class="quickStats" id="wellnessSection">'+wellnessTile('water','الماء',d.water,'لتر')+wellnessTile('sleep','النوم',d.sleep,'ساعة')+'</div>'+
     '<section class="card" id="measureSection"><div class="sectionHead"><h2>القياسات</h2>'+btn('تحديث','openMeasures()')+'</div>'+
@@ -175,7 +123,7 @@ function updateWalkPreview(){
 function saveMove(e){
   e.preventDefault();const f=Object.fromEntries(new FormData(e.target)),old=editActivity>=0?day().activities[editActivity]:null;
   const a={type:f.type,mode:f.type==='walk'?f.mode:'time',amount:n(f.amount),pace:f.pace,weight:n(latest()),at:old?.at||stamp()};
-  const v=activityValues(a);a.minutes=v.minutes;a.distance=v.distance;
+  const v=activityValues(a,latest());a.minutes=v.minutes;a.distance=v.distance;
   if(old)day().activities[editActivity]=a;else day().activities.push(a);editActivity=-1;
   if(save()){render();notice('تم تسجيل الحركة · حرق تقديري '+fmt(v.burn)+' سعرة')}
 }

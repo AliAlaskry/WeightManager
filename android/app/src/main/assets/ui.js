@@ -22,7 +22,7 @@ function plan(){
 function total(d){let calories=0,protein=0;for(const m of d.meals)for(const i of m.items){const f=i.snapshot||food(i.id);if(f){calories+=n(i.g)*n(f.cal)/100;protein+=n(i.g)*n(f.p)/100}}return {calories,protein}}
 function save(){
   const p=plan();if(p){const d=state.days[today()],t=d?dailyNumbers(d):null;state.widgetGoal=t?.adjusted??p.calories;
-    state.widgetSummary={date:today(),goal:state.widgetGoal,proteinGoal:p.protein,cal:t?.calories||0,protein:t?.protein||0,
+    state.widgetSummary={date:today(),goal:state.widgetGoal,base:p.bmr*1.2,proteinGoal:p.protein,cal:t?.calories||0,protein:t?.protein||0,
       minutes:t?.minutes||0,km:t?.km||0,water:n(d?.water),sleep:n(d?.sleep),exercise:t?.exercise||0,balance:t?.balance??-p.bmr*1.2}}
   const ok=Native.write(JSON.stringify(state));if(!ok)notice('تعذر الحفظ المحلي. صدّر نسخة احتياطية.');return ok
 }
@@ -37,13 +37,6 @@ const icons={
   settings:'M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 M12 8 A4 4 0 1 0 12 16 A4 4 0 1 0 12 8'
 };
 function icon(name){return '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[name]+'"/></svg>'}
-function closeSheet(){const d=document.querySelector('#sheet');if(d?.open)d.close()}
-function sheet(title,body){const d=document.querySelector('#sheet');document.querySelector('#sheetBody').innerHTML=
-  '<div class="sheetHead"><h2>'+esc(title)+'</h2>'+btn('إغلاق','closeSheet()','quiet')+'</div>'+body;
-  if(!d.open)d.showModal();return d}
-let toastTimer;
-function notice(message){let el=document.querySelector('.toast');if(!el){el=document.createElement('div');el.className='toast';el.setAttribute('role','status');document.body.append(el)}
-  el.textContent=message;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.remove(),3000)}
 function go(p){closeSheet();page=p;render();window.scrollTo(0,0)}
 function goBack(){const d=document.querySelector('#sheet');if(d?.open){closeSheet();return true}
   if(page!=='today'&&page!=='setup'){go('today');return true}return false}
@@ -87,7 +80,7 @@ function filterFood(q,library=false){
   const el=document.querySelector(library?'#editResults':'#results');if(!el)return;
   el.innerHTML=state.foods.map((f,i)=>[f,i]).filter(([f])=>f.name.includes(q.trim())).map(([f,i])=>
     '<div class="listRow"><div><b>'+esc(f.name)+'</b><small>'+fmt(f.cal)+' سعرة · '+esc(f.p)+' جم بروتين / 100 جم</small></div>'+
-    (library?'<details class="menu"><summary aria-label="إجراءات الصنف">⋮</summary><div>'+btn('تعديل','editFoodPage('+i+')')+btn('حذف','deleteFood('+i+')','danger')+'</div></details>':
+    (library?menuButton([['تعديل','editFoodPage',[i]],['حذف','deleteFood',[i],true]],'إجراءات الصنف'):
       btn('اختيار','pickFood('+i+')'))+'</div>').join('')||'<p class="muted">لا توجد نتائج.</p>';
 }
 function foodPage(){

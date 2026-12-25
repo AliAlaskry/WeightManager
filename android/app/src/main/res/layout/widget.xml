@@ -1,23 +1,38 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
  android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
  android:layoutDirection="rtl" android:padding="12dp" android:background="@drawable/widget_panel">
- <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="رفيق الوزن" android:textColor="#B7E4D0" android:textSize="14sp"/>
- <TextView android:id="@+id/widget_weight" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="سجّل وزنك" android:textColor="#FFFFFF" android:textSize="22sp"/>
- <TextView android:id="@+id/widget_detail" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="افتح التطبيق للبدء" android:textColor="#FFFFFF" android:textSize="13sp"/>
- <TextView android:id="@+id/widget_energy" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ملخص اليوم" android:textColor="#D9EFDE" android:textSize="13sp"/>
- <TextView android:id="@+id/widget_stats" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="الحركة والماء والنوم" android:textColor="#D9EFDE" android:textSize="12sp"/>
+ <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+   android:orientation="horizontal" android:gravity="center_vertical">
+   <ImageView android:layout_width="32dp" android:layout_height="32dp" android:src="@drawable/app_icon"
+     android:contentDescription="@null"/>
+   <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+     android:paddingStart="8dp" android:text="رفيق الوزن" android:textColor="#D9EFDE" android:textSize="14sp"/>
+   <TextView android:id="@+id/widget_weight" android:layout_width="wrap_content" android:layout_height="wrap_content"
+     android:text="سجّل وزنك" android:textColor="#FFFFFF" android:textSize="20sp" android:textStyle="bold"/>
+ </LinearLayout>
+ <TextView android:id="@+id/widget_detail" android:layout_width="match_parent" android:layout_height="wrap_content"
+   android:text="آخر قياس" android:textColor="#B7E4D0" android:textSize="11sp"/>
+ <TextView android:id="@+id/widget_net" android:layout_width="match_parent" android:layout_height="wrap_content"
+   android:text="صافي الطاقة" android:textColor="#FFFFFF" android:textSize="17sp" android:textStyle="bold"/>
+ <TextView android:id="@+id/widget_energy" android:layout_width="match_parent" android:layout_height="wrap_content"
+   android:text="ملخص اليوم" android:textColor="#D9EFDE" android:textSize="13sp"/>
+ <ProgressBar android:id="@+id/widget_progress" style="?android:attr/progressBarStyleHorizontal"
+   android:layout_width="match_parent" android:layout_height="8dp" android:layout_marginTop="4dp"
+   android:layout_marginBottom="4dp" android:progressDrawable="@drawable/widget_progress" android:progressTint="#8DD7A4" android:max="100"/>
+ <TextView android:id="@+id/widget_stats" android:layout_width="match_parent" android:layout_height="wrap_content"
+   android:text="الحركة والماء والنوم" android:textColor="#D9EFDE" android:textSize="12sp"/>
  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-   <Button style="@style/WidgetAction" android:id="@+id/widget_log" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="الوزن" android:textSize="12sp"/>
-   <Button style="@style/WidgetAction" android:id="@+id/widget_food" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="الطعام" android:textSize="12sp"/>
-   <Button style="@style/WidgetAction" android:id="@+id/widget_move" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="الحركة" android:textSize="12sp"/>
+   <Button style="@style/WidgetAction" android:id="@+id/widget_log" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="الوزن"/>
+   <Button style="@style/WidgetAction" android:id="@+id/widget_food" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="الطعام"/>
+   <Button style="@style/WidgetAction" android:id="@+id/widget_move" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="الحركة"/>
  </LinearLayout>
  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-   <Button style="@style/WidgetAction" android:id="@+id/widget_water" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="الماء" android:textSize="12sp"/>
-   <Button style="@style/WidgetAction" android:id="@+id/widget_sleep" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="النوم" android:textSize="12sp"/>
-   <Button style="@style/WidgetAction" android:id="@+id/widget_measures" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="القياسات" android:textSize="12sp"/>
+   <Button style="@style/WidgetAction" android:id="@+id/widget_water" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="الماء"/>
+   <Button style="@style/WidgetAction" android:id="@+id/widget_sleep" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="النوم"/>
+   <Button style="@style/WidgetAction" android:id="@+id/widget_measures" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="القياسات"/>
  </LinearLayout>
  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-   <Button style="@style/WidgetAction" android:id="@+id/widget_summary" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="الملخص" android:textSize="12sp"/>
-   <Button style="@style/WidgetAction" android:id="@+id/widget_open" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="فتح التطبيق" android:textSize="12sp"/>
+   <Button style="@style/WidgetAction" android:id="@+id/widget_summary" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="الملخص"/>
+   <Button style="@style/WidgetAction" android:id="@+id/widget_open" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="فتح التطبيق"/>
  </LinearLayout>
 </LinearLayout>
