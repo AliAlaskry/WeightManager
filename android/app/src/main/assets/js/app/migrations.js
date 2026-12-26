@@ -1,0 +1,106 @@
+// Turns any earlier document into the current shape without touching what the user recorded.
+const Migrations=(()=>{
+  const current=3,uncategorized='uncategorized';
+  const previousCategoryNames={grains:'خبز وحبوب',protein:'لحوم وبيض وأسماك',vegetables:'خضروات',dairy:'ألبان',
+    sweets:'حلويات وتسالي',fats:'دهون وإضافات',mixed:'أطباق منزلية'};
+  const list=(owner,key)=>{if(!Array.isArray(owner[key]))owner[key]=[];return owner[key]};
+
+  const blankDay=()=>({meals:['الفطار','الغداء','العشاء','سناك'].map(name=>({name,items:[]})),activities:[],weight:'',waist:'',water:'',sleep:''});
+  function fresh(){
+    return {version:2,schema:current,settings:{},foods:Catalogue.foods(),days:{},categories:Catalogue.categories.map(([id,name])=>({id,name})),
+      challengeClaims:[],selectedChallenges:[...Goals.defaults],streakPauses:[],travelPeriods:[],goalsSince:Dates.today()};
+  }
+  /** Structure check for stored and imported documents. */
+  function acceptable(x){
+    const record=v=>!!v&&typeof v==='object'&&!Array.isArray(v),records=v=>Array.isArray(v)&&v.every(record);
+    return record(x)&&record(x.settings)&&records(x.foods)&&record(x.days)&&(!(x.schema>=current)||records(x.categories))&&
+      x.foods.every(f=>typeof f.id==='string'&&typeof f.name==='string'&&Number.isFinite(f.cal)&&Number.isFinite(f.p))&&
+      Object.values(x.days).every(d=>record(d)&&records(d.meals)&&d.meals.every(m=>records(m.items))&&records(d.activities));
+  }
+  function normalizeSettings(s){
+    if(!s.weight&&s.start)s.weight=s.start;
+    for(const key of ['age','weight','height','target','rate','waist','waterGoal'])
+      if(s[key]!=null&&s[key]!=='')s[key]=Numbers.parse(s[key]);
+    s.rate=s.rate||0.3;s.sex=s.sex||null;
+  }
+  /** Give every logged item its own nutrition values before the library changes. */
+  function freezeItems(state){
+    const foods=new Map(state.foods.map(f=>[f.id,f]));
+    for(const d of Object.values(state.days))for(const m of d.meals)for(const i of m.items){
+      const f=foods.get(i.id);
+      if(!i.snapshot)i.snapshot=f?{name:f.name,cal:f.cal,p:f.p}:{name:'صنف محذوف',cal:0,p:0};
+    }
+  }
+  function upgradeLibrary(state){
+    const legacy=new Map(legacyFoods.map(([id,name,category,values])=>[id,{name,category,values}]));
+    const bundled=new Map(Catalogue.foods().map(f=>[f.id,f])),hadCategories=Array.isArray(state.categories);
+    if(!hadCategories)state.categories=[];
+    const present=new Set(state.categories.map(c=>c.id));
+    for(const [id,name] of Catalogue.categories){
+      const own=state.categories.find(c=>c.id===id);
+      // A bundled section the user deleted stays deleted; only sections new to this version are added.
+      if(own){if(own.name===previousCategoryNames[id])own.name=name}
+      else if(!hadCategories||['bread','nuts','sandwiches','quick'].includes(id)){state.categories.push({id,name});present.add(id)}
+    }
+    const order=Catalogue.categories.map(([id])=>id),rank=c=>order.includes(c.id)?order.indexOf(c.id):order.length;
+    state.categories.sort((a,b)=>rank(a)-rank(b));
+    for(const f of state.foods){
+      const old=legacy.get(f.id),now=bundled.get(f.id);
+      if(old&&now){
+        if(!f.category||f.category===old.category)f.category=now.category;
+        if(f.name===old.name&&old.values.some(([cal,p])=>cal===f.cal&&p===f.p))Object.assign(f,{name:now.name,cal:now.cal,p:now.p});
+      }
+      if(!present.has(f.category))f.category=uncategorized;
+    }
+    const ids=new Set(state.foods.map(f=>f.id));
+    for(const f of bundled.values())
+      if(!legacy.has(f.id)&&!ids.has(f.id))state.foods.push({...f,category:present.has(f.category)?f.category:uncategorized});
+  }
+  /** Credits stored on days by the first XP version. */
+  function convertHabitChecks(state){
+    if(state.challengeSchema===1)return;
+    for(const [date,d] of Object.entries(state.days))for(const [id,c] of Object.entries(d.habitChecks||{})){
+      const xp=Numbers.clamp(Numbers.parse(c?.xp),0,100);
+      if(xp)state.challengeClaims.push({id,date,period:'d:'+date,xp});
+    }
+    state.challengeSchema=1;
+  }
+  /** Best results under the 2.10 rules, kept as a floor so no record ever shrinks. */
+  function legacyRecord(state){
+    const credits=k=>state.challengeClaims.filter(c=>c.date===k).reduce((s,c)=>s+Numbers.parse(c.xp),0);
+    const achieved=Object.keys(state.days).filter(k=>state.days[k].energyClose&&Streak.assess(state,k).within&&!Journal.sick(state,k)).sort();
+    let run=null,previous='',lastRest='',best={count:0,xp:0};
+    for(const k of achieved){
+      const gap=previous?Dates.range(Dates.shift(previous,1),Dates.shift(k,-1)).filter(d=>!Journal.sick(state,d)):[];
+      const rest=gap.length===1&&(!lastRest||gap[0]>=Dates.shift(lastRest,7));
+      if(!run||gap.length&&!rest)run={count:0,xp:0};
+      else if(rest){run.xp+=credits(gap[0]);lastRest=gap[0]}
+      run.count++;run.xp+=40+credits(k);previous=k;
+      best={count:Math.max(best.count,run.count),xp:Math.max(best.xp,run.xp)};
+    }
+    return {count:Math.max(best.count,Numbers.parse(state.widgetSummary?.best)),xp:best.xp,
+      totalXp:achieved.length*40+state.challengeClaims.reduce((s,c)=>s+Numbers.parse(c.xp),0)};
+  }
+  function freezePlans(state){
+    for(const [k,d] of Object.entries(state.days)){
+      const plan=Dates.valid(k)&&!d.plan&&Journal.computePlan(state,k);
+      if(plan)d.plan=d.energyClose?.baseTarget?{...plan,calories:d.energyClose.baseTarget}:plan;
+    }
+  }
+  function selectGoals(state){
+    const known=new Set(Goals.catalogue.map(g=>g.id)),chosen=(state.selectedChallenges||[]).filter(id=>known.has(id));
+    const daily=Goals.catalogue.filter(g=>g.period==='daily').map(g=>g.id);
+    const mine=chosen.filter(id=>daily.includes(id)),preferred=Goals.defaults.filter(id=>daily.includes(id)&&!mine.includes(id));
+    state.selectedChallenges=[...[...mine,...preferred].slice(0,Goals.maxDaily),...Goals.defaults.filter(id=>!daily.includes(id))];
+  }
+  function upgrade(input){
+    const state=structuredClone(input);
+    for(const key of ['challengeClaims','streakPauses','travelPeriods','selectedChallenges'])list(state,key);
+    if(state.schema>=current)return state;
+    normalizeSettings(state.settings);freezeItems(state);upgradeLibrary(state);convertHabitChecks(state);
+    freezePlans(state);state.legacyRecord=legacyRecord(state);selectGoals(state);
+    state.goalsSince=Dates.today();state.version=2;state.schema=current;
+    return state;
+  }
+  return {uncategorized,blankDay,fresh,acceptable,upgrade,needed:state=>!(state.schema>=current)};
+})();

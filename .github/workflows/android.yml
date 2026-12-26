@@ -20,7 +20,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: node android/tests/smoke.cjs
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test android/tests/*.test.cjs
       - name: Prepare signing key
         env:
           WM_KEYSTORE_BASE64: ${{ secrets.WM_KEYSTORE_BASE64 }}
@@ -51,5 +54,5 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "WeightManager-$version.apk" --clobber
           else
-            gh release create "$tag" "WeightManager-$version.apk" --target "$GITHUB_SHA" --title "WeightManager $version" --notes "Nutrition library reference review and clearer estimates. Existing records and custom values are preserved."
+            gh release create "$tag" "WeightManager-$version.apk" --target "$GITHUB_SHA" --title "WeightManager $version" --notes "New daily screens, encouraging streak with shields, reviewed food library, and logging from the widget. Existing records and custom values are preserved."
           fi

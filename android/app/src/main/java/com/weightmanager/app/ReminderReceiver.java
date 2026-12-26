@@ -6,41 +6,36 @@ import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.os.Build;
-import org.json.JSONObject;
+import java.util.Arrays;
+import java.util.List;
 
 public class ReminderReceiver extends BroadcastReceiver {
+    private static final List<String> RESCHEDULE = Arrays.asList(
+        Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED);
+
     @Override public void onReceive(Context context, Intent intent) {
         if (intent.getAction() != null) {
-            if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction()) ||
-                Intent.ACTION_TIME_CHANGED.equals(intent.getAction()) ||
-                Intent.ACTION_TIMEZONE_CHANGED.equals(intent.getAction())) ReminderScheduler.schedule(context);
+            if (RESCHEDULE.contains(intent.getAction())) ReminderScheduler.schedule(context);
             return;
         }
         if (!ReminderScheduler.enabled(context) || !ReminderScheduler.notificationsAllowed(context)) return;
-        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
-            != android.content.pm.PackageManager.PERMISSION_GRANTED) return;
-        Store store = new Store(context);
-        try {
-            String raw = store.read();
-            if (raw.isEmpty()) return;
-            JSONObject state = new JSONObject(raw);
-            if (state.optJSONObject("settings") == null || state.optJSONObject("settings").optDouble("weight", 0) <= 0) return;
-            if (PauseWindow.contains(state, WidgetSummary.today())) return;
-            JSONObject days = state.optJSONObject("days");
-            JSONObject day = days == null ? null : days.optJSONObject(WidgetSummary.today());
-            if (day != null && day.optJSONObject("energyClose") != null) return;
-        } catch (Exception ignored) { return; } finally { store.close(); }
+        WidgetSummary summary = WidgetSummary.load(context);
+        if (!due(summary)) return;
         ReminderScheduler.createChannel(context);
-        PendingIntent open = PendingIntent.getActivity(context, 42, new Intent(context, MainActivity.class)
-            .setAction("com.weightmanager.app.WIDGET_inbox")
-            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        PendingIntent open = PendingIntent.getActivity(context, 42, MainActivity.intent(context, "food"),
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification notification = new Notification.Builder(context, ReminderScheduler.CHANNEL)
-            .setSmallIcon(R.drawable.ic_notification).setContentTitle("رفيق الوزن")
-            .setContentText("دقيقة لتسجيل يومك؟ خطوة صغيرة تكفي للبدء.")
+            .setSmallIcon(R.drawable.ic_notification).setContentTitle(title(summary))
+            .setContentText("سجّل وجبتين ويومك يتحسب، دقيقة واحدة تكفي.")
             .setContentIntent(open).setAutoCancel(true).build();
         try { context.getSystemService(NotificationManager.class).notify(41, notification); }
-        catch (SecurityException ignored) { }
+        catch (SecurityException permissionRemoved) { /* The user turned notifications off meanwhile. */ }
+    }
+    /** Quiet while sick, once the day counts, and before the first use. */
+    static boolean due(WidgetSummary s) { return s.available && !s.paused && !s.counted; }
+
+    static String title(WidgetSummary s) {
+        if (s.repair > 0) return "سلسلة " + s.repair + " يوم ممكن ترجع";
+        return s.streak > 0 ? "🔥 سلسلتك " + s.streak + " يوم مستنياك" : "رفيق الوزن";
     }
 }

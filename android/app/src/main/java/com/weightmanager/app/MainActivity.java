@@ -1,162 +1,143 @@
 package com.weightmanager.app;
 
+import android.Manifest;
 import android.app.Activity;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
-import android.os.Bundle;
-import android.os.Build;
-import android.view.WindowInsets;
-import android.view.View;
-import android.view.ViewGroup;
-import android.widget.FrameLayout;
-import android.webkit.*;
+import android.content.pm.PackageManager;
 import android.net.Uri;
-import java.io.*;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.View;
+import android.webkit.JavascriptInterface;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import org.json.JSONObject;
 
+/** Hosts the full application and the system dialogs it needs. */
 public class MainActivity extends Activity {
-    private WebView web;
+    private static final int EXPORT = 10, IMPORT = 11, NOTIFICATIONS = 43;
+    private static final int MAX_IMPORT_BYTES = 32_000_000;
+    private static final String ROUTE = "route";
+    private WebScreen screen;
     private Store store;
     private String pendingExport;
-    private int pendingReminderHour, pendingReminderMinute;
+    private int pendingHour, pendingMinute;
+
+    static Intent intent(Context context, String route) {
+        return new Intent(context, MainActivity.class).setAction("com.weightmanager.app.OPEN_" + route).putExtra(ROUTE, route)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+    }
+
+    @SuppressWarnings("deprecation")
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            getWindow().setDecorFitsSystemWindows(false);
-            getWindow().getDecorView().setSystemUiVisibility(
-                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
-        }
+        getWindow().getDecorView().setSystemUiVisibility(
+            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         store = new Store(this);
+        screen = new WebScreen(this, new Bridge(), "", 0xfff1f5f2, this::openRequestedRoute);
         WeightWidget.refresh(this);
-        web = new WebView(this);
-        WebSettings s = web.getSettings();
-        s.setJavaScriptEnabled(true);
-        s.setAllowFileAccess(true);
-        s.setAllowContentAccess(false);
-        s.setBlockNetworkLoads(true);
-        s.setAllowFileAccessFromFileURLs(false);
-        s.setAllowUniversalAccessFromFileURLs(false);
-        web.setWebViewClient(new WebViewClient() {
-            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
-            @Override public void onPageFinished(WebView v, String url) { handleWidgetIntent(); }
-        });
-        web.setWebChromeClient(new WebChromeClient());
-        web.addJavascriptInterface(new Bridge(), "Native");
-        FrameLayout viewport = new FrameLayout(this);
-        viewport.setBackgroundColor(0xfff3f6f3);
-        viewport.setOnApplyWindowInsetsListener((view, insets) -> {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                android.graphics.Insets safe = insets.getInsets(WindowInsets.Type.systemBars()
-                    | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
-                view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
-                return WindowInsets.CONSUMED;
-            }
-            return insets;
-        });
-        viewport.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        setContentView(viewport);
-        web.loadUrl("file:///android_asset/index.html");
     }
-    private void handleWidgetIntent() {
-        String action = getIntent().getAction();
-        if (action != null && action.startsWith("com.weightmanager.app.WIDGET_") && web != null) {
-            String route = action.substring("com.weightmanager.app.WIDGET_".length());
-            if (java.util.Arrays.asList("weight","food","move","water","sleep","measures","summary","inbox","finish").contains(route))
-                web.evaluateJavascript("openFromWidget(" + JSONObject.quote(route) + ")", null);
-            getIntent().setAction(null);
-        }
+    @Override protected void onResume() { super.onResume(); screen.run("App.resume()"); }
+
+    private void openRequestedRoute() {
+        String route = getIntent().getStringExtra(ROUTE);
+        if (route == null) return;
+        getIntent().removeExtra(ROUTE);
+        screen.run("App.open(" + JSONObject.quote(route) + ")");
     }
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        handleWidgetIntent();
+        openRequestedRoute();
     }
-    public final class Bridge {
-        @JavascriptInterface public String read() { return store.read(); }
-        @JavascriptInterface public String reminderSettings() { return ReminderScheduler.settings(MainActivity.this).toString(); }
+
+    private final class Bridge extends StoreBridge {
+        Bridge() { super(MainActivity.this, store); }
+        @JavascriptInterface public String reminderSettings() { return ReminderScheduler.settings(activity).toString(); }
         @JavascriptInterface public void setReminder(boolean enabled, int hour, int minute) {
-            runOnUiThread(() -> {
-                pendingReminderHour = hour; pendingReminderMinute = minute;
-                if (enabled && Build.VERSION.SDK_INT >= 33 &&
-                    checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                    requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 43);
-                    return;
-                }
-                configureReminder(enabled, hour, minute);
-            });
+            runOnUiThread(() -> requestReminder(enabled, hour, minute));
         }
         @JavascriptInterface public boolean pinWidget() {
-            android.appwidget.AppWidgetManager manager = android.appwidget.AppWidgetManager.getInstance(MainActivity.this);
+            AppWidgetManager manager = AppWidgetManager.getInstance(activity);
             if (!manager.isRequestPinAppWidgetSupported()) return false;
-            runOnUiThread(() -> manager.requestPinAppWidget(
-                new android.content.ComponentName(MainActivity.this, WeightWidget.class), null, null));
+            runOnUiThread(() -> manager.requestPinAppWidget(new ComponentName(activity, WeightWidget.class), null, null));
             return true;
-        }
-        @JavascriptInterface public boolean write(String json) {
-            try {
-                store.write(json);
-                runOnUiThread(() -> WeightWidget.refresh(MainActivity.this));
-                return true;
-            } catch (Exception e) { return false; }
         }
         @JavascriptInterface public void exportJson(String json) {
             runOnUiThread(() -> {
                 pendingExport = json;
-                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json")
-                    .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE, "weightmanager-backup.json");
-                startActivityForResult(i, 10);
+                startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json")
+                    .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE, "weightmanager-backup.json"), EXPORT);
             });
         }
         @JavascriptInterface public void importJson() {
             runOnUiThread(() -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                .setType("application/json").addCategory(Intent.CATEGORY_OPENABLE), 11));
+                .setType("application/json").addCategory(Intent.CATEGORY_OPENABLE), IMPORT));
         }
     }
-    private void configureReminder(boolean enabled, int hour, int minute) {
+
+    private void requestReminder(boolean enabled, int hour, int minute) {
+        pendingHour = hour;
+        pendingMinute = minute;
+        if (enabled && Build.VERSION.SDK_INT >= 33
+            && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATIONS);
+        else configureReminder(enabled);
+    }
+    private void configureReminder(boolean enabled) {
         if (enabled) ReminderScheduler.createChannel(this);
         boolean allowed = !enabled || ReminderScheduler.notificationsAllowed(this);
-        ReminderScheduler.configure(this, enabled && allowed, hour, minute);
-        if (web != null) web.evaluateJavascript("onReminderResult(" + (enabled && !allowed ? "false" : "true") + ")", null);
+        ReminderScheduler.configure(this, enabled && allowed, pendingHour, pendingMinute);
+        screen.run("App.reminderResult(" + allowed + ")");
     }
     @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(request, permissions, results);
-        if (request == 43) {
-            boolean granted = results.length > 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
-            if (granted) configureReminder(true, pendingReminderHour, pendingReminderMinute);
-            else {
-                ReminderScheduler.configure(this, false, pendingReminderHour, pendingReminderMinute);
-                if (web != null) web.evaluateJavascript("onReminderResult(false)", null);
-            }
-        }
+        if (request != NOTIFICATIONS) return;
+        boolean granted = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+        if (granted) { configureReminder(true); return; }
+        ReminderScheduler.configure(this, false, pendingHour, pendingMinute);
+        screen.run("App.reminderResult(false)");
     }
+
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (result != RESULT_OK || data == null || data.getData() == null) return;
-        Uri uri = data.getData();
         try {
-            if (request == 10 && pendingExport != null) {
-                try (OutputStream out = getContentResolver().openOutputStream(uri)) {
-                    out.write(pendingExport.getBytes(StandardCharsets.UTF_8));
-                }
-                pendingExport = null;
-            } else if (request == 11) {
-                StringBuilder b = new StringBuilder();
-                try (BufferedReader r = new BufferedReader(new InputStreamReader(getContentResolver().openInputStream(uri), StandardCharsets.UTF_8))) {
-                    String line;
-                    while ((line = r.readLine()) != null) {
-                        b.append(line);
-                        if (b.length() > 16000000) throw new IOException("File too large");
-                    }
-                }
-                new JSONObject(b.toString());
-                web.evaluateJavascript("receiveBackup(" + JSONObject.quote(b.toString()) + ")", null);
-            }
-        } catch (Exception e) {
-            web.evaluateJavascript("alert('تعذر قراءة أو حفظ النسخة')", null);
+            if (request == EXPORT && pendingExport != null) export(data.getData());
+            else if (request == IMPORT) screen.run("App.receiveBackup(" + JSONObject.quote(readText(data.getData())) + ")");
+        } catch (IOException | RuntimeException e) {
+            screen.run("App.notice('تعذر قراءة أو حفظ الملف')");
         }
     }
-    @Override public void onBackPressed() {
-        web.evaluateJavascript("goBack()", result -> { if (!"true".equals(result)) super.onBackPressed(); });
+    private void export(Uri target) throws IOException {
+        try (OutputStream out = getContentResolver().openOutputStream(target, "wt")) {
+            if (out == null) throw new IOException("No output");
+            out.write(pendingExport.getBytes(StandardCharsets.UTF_8));
+        }
+        pendingExport = null;
+        screen.run("App.notice('تم حفظ النسخة')");
     }
-    @Override protected void onDestroy() { store.close(); super.onDestroy(); }
+    private String readText(Uri source) throws IOException {
+        try (InputStream in = getContentResolver().openInputStream(source)) {
+            if (in == null) throw new IOException("No input");
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            byte[] buffer = new byte[16_384];
+            for (int count; (count = in.read(buffer)) > 0; ) {
+                bytes.write(buffer, 0, count);
+                if (bytes.size() > MAX_IMPORT_BYTES) throw new IOException("File too large");
+            }
+            return bytes.toString(StandardCharsets.UTF_8.name());
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override public void onBackPressed() { screen.back(super::onBackPressed); }
+
+    @Override protected void onDestroy() { screen.destroy(); store.close(); super.onDestroy(); }
 }

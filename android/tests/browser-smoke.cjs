@@ -1,64 +1,62 @@
-// Optional real-browser integration test. Set CHROME_BIN to a Chromium executable.
-const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const {execFileSync}=require('node:child_process');
-const chrome=process.env.CHROME_BIN||'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const root=fs.mkdtempSync(path.join(process.cwd(),'.browser-test-'));
-try{
-  fs.cpSync('android/app/src/main/assets',root,{recursive:true});
-  const file=path.join(root,'index.html');
-  let html=fs.readFileSync(file,'utf8');
-  html=html.replace('<script src="foods.js"></script>',`<script>
-    const fixture={version:2,settings:{weight:105,height:174,age:24,sex:'male',activity:1.2,rate:0.3},foods:[],days:{}};
-    window.Native={read:()=>JSON.stringify({...fixture,foods:[...base,...extra]}),write:()=>true,reminderSettings:()=>'{"enabled":false,"hour":19,"minute":0}'};
-  </script><script src="foods.js"></script>`);
-  html=html.replace('</body>',`<script>
-    try{
-      const check=(v,m)=>{if(!v)throw Error(m)};
-      check(document.querySelector('.coachCard'),'coach');
-      check(document.querySelectorAll('.habitRow').length>=3,'challenge goals');
-      claimChallenge(0);check(document.querySelector('.habitRow.checked'),'goal check');claimChallenge(0);
-      manageChallenges();check(document.querySelectorAll('.challengeChoice').length>=9,'catalog');closeSheet();
-      startPause();check(pausedOn(today()),'pause');resumePause();check(!pausedOn(today()),'resume');
-      go('settings');
-      const xp=document.querySelector('input[name=age]');
-      xp.value='١٢٣';xp.dispatchEvent(new Event('input',{bubbles:true}));
-      check(xp.value==='123'&&!xp.checkValidity(),'numeric validation');
-      xp.value='25';xp.dispatchEvent(new Event('input',{bubbles:true}));
-      check(xp.checkValidity(),'valid input');
-      go('progress');check(document.querySelectorAll('.calDay').length>=28,'calendar');
-      go('food');check(document.querySelectorAll('.libraryGroup').length>0,'categories');
-      check(document.querySelector('.libraryGroup details'),'foldout');
-      toggleLibrary(true);check(document.querySelector('.libraryGroup details[open]'),'expand');
-      toggleLibrary(false);check(!document.querySelector('.libraryGroup details[open]'),'collapse');
-      editCategory();check(document.querySelector('#sheet').open,'category sheet');closeSheet();
-      go('today');day().water=1;day().meals[0].items.push({id:'f0',g:100,snapshot:{name:'اختبار',cal:100,p:10}});
-      quickFood();pickFood(0);
-      const portion=document.querySelector('#portionForm');
-      portion.elements.unit.value='half';changePortionUnit();portion.elements.quantity.value='2';
-      portion.dispatchEvent(new Event('input',{bubbles:true}));portion.requestSubmit();
-      check(day().meals[0].items.at(-1).g===80,'household conversion');
-      day().meals[0].items.pop();editIndex=-1;
-      editUnits(0);check(document.querySelectorAll('.unitRow').length>=3,'custom units');
-      addUnitRow();check(document.querySelector('.unitRow:last-child'),'custom unit row');closeSheet();
-      requestBulk('items',0);check(document.querySelector('#sheet').open,'bulk confirmation');
-      applyBulk('items',0);check(day().meals[0].items.length===0,'bulk clear');undoBulk();
-      check(day().meals[0].items.length===1,'bulk undo');
-      day().meals[0].items[0].snapshot.cal=4000;render();
-      check(document.querySelectorAll('.coachOptions button').length===3,'walking suggestions');
-      quickWalk(5);check(document.querySelector('#moveForm [name=amount]').value==='5','quick walk');closeSheet();
-      openInbox();check(document.querySelector('#sheet').open,'inbox');closeSheet();
-      go('progress');check(document.querySelector('.streakHint'),'personal streak');
-      go('settings');openReminder();check(document.querySelector('input[type=time]'),'reminders');
-      document.body.insertAdjacentHTML('beforeend','<pre id="testResult">PASS</pre>');
-    }catch(e){document.body.insertAdjacentHTML('beforeend','<pre id="testResult">FAIL '+e.message+'</pre>')}
-  </script></body>`);
-  fs.writeFileSync(file,html);
-  const output=execFileSync(chrome,['--headless','--disable-gpu','--no-first-run','--disable-extensions','--disable-breakpad','--disable-crash-reporter',
-    '--user-data-dir='+path.join(root,'profile'),'--dump-dom','file:///'+file.replaceAll('\\','/')],
-    {encoding:'utf8',timeout:45000,stdio:['ignore','pipe','pipe'],maxBuffer:8*1024*1024});
-  if(!output.includes('<pre id="testResult">PASS</pre>')){
-    const result=output.match(/<pre id="testResult">[^<]*/)?.[0]||'No result';
-    throw Error(result);
-  }
-  console.log('Browser integration smoke tests passed');
-}finally{fs.rmSync(root,{recursive:true,force:true,maxRetries:5,retryDelay:200})}
+// Runs every scenario in real Chrome at phone size: node android/tests/browser-smoke.cjs [folder for screenshots]
+// Set CHROME_BIN when Chrome is not in its usual place.
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{execFile}=require('node:child_process');
+const {assets,boot,profile}=require('./harness.cjs'),cases=require('./browser-cases.cjs');
+const chrome=process.env.CHROME_BIN||'C:/Program Files/Google/Chrome/Application/chrome.exe',shots=process.argv[2];
+const root=fs.mkdtempSync(path.join(os.tmpdir(),'weight-browser-')),url=file=>'file:///'+encodeURI(file.replaceAll('\\','/'));
+
+/** Twelve days with a covered miss, one feast and four weight readings. */
+function sample(){
+  const app=boot();app.run('Session.load()');
+  app.run(`Object.assign(Session.state.settings,${profile});
+  [1500,1900,2900,1950,1800,1850,0,2000,1900,2050,2450,1900].forEach((c,i)=>{const k=Dates.shift(Dates.today(),-i),d=Session.day(k);if(c){
+    const food=(id,g)=>{const f=Session.state.foods.find(f=>f.id===id);return {id,g,at:k+'T09:10:00.000',snapshot:{name:f.name,cal:f.cal,p:f.p}}};
+    d.meals[0].items=[food('f12',200),food('e0',90)];d.meals[1].items=[food('e9',(c-450)/1.61)]}
+    d.water=1.5;d.sleep=7;if(i%3===0)d.weight=103.4+i*0.12;if(i%2===0)d.activities.push({type:'walk',mode:'time',amount:20,pace:'normal',weight:104,minutes:20,distance:1.5});Session.commit(k,{weightChanged:!!d.weight})});Session.commit()`);
+  return app.device.stored;
+}
+const data=sample();
+/** Fixed clock and a stand-in for the Android bridge that records calls. */
+const native=({stored=data,failing=false})=>`<script>
+  window.skew=0;{const Real=Date,start=Real.now(),base=new Real('2026-12-26T14:00:00').getTime();Date=class extends Real{constructor(...a){a.length?super(...a):super(Date.now())}static now(){return base+Real.now()-start+skew}}}
+  window.stored=${JSON.stringify(stored).replaceAll('<','\\u003c')};window.backup=${JSON.stringify(data).replaceAll('<','\\u003c')};window.finished=null;window.failing=${failing};window.calls={};
+  window.Native={read:()=>window.stored,write:t=>{if(window.failing)return false;window.stored=t;return true},keepBackup:()=>!window.failing,readBackup:()=>window.backup,
+    backups:()=>'[{"slot":"daily-2026-12-25","at":1798200000000},{"slot":"before-update","at":1798100000000}]',reminderSettings:()=>'{"enabled":false,"hour":19,"minute":0}',finish:m=>{window.finished=m}};
+  for(const name of ['exportJson','importJson','setReminder','pinWidget'])window.Native[name]=(...a)=>{window.calls[name]=a;return true};</script>`;
+const source=fs.readFileSync(path.join(assets,'index.html'),'utf8').replace(/(src|href)="(js|style)/g,(m,a,b)=>a+'="'+url(assets)+'/'+b);
+/** The page under test inside a frame of the wanted size; Chrome itself cannot open such a narrow window. */
+function page(name,options,script,[width,height]=[360,700]){
+  const inner=path.join(root,name+'.html'),outer=path.join(root,name+'-frame.html');
+  fs.writeFileSync(inner,source.replace('<!-- Data',()=>native(options)+'<!-- Data').replace('</body>',()=>`<script>${script}</script></body>`));
+  fs.writeFileSync(outer,`<body style="margin:0"><pre id="out"></pre><script>onmessage=e=>{document.querySelector('#out').textContent=JSON.stringify(e.data)}</script>
+    <iframe src="${url(inner)}${options.quick?'?quick='+encodeURIComponent(options.quick):''}" style="position:absolute;left:0;top:0;border:0;width:${width}px;height:${height}px"></iframe>`);
+  return url(outer);
+}
+const open=(name,args)=>new Promise((ok,no)=>execFile(chrome,['--headless','--disable-gpu','--no-first-run','--disable-extensions','--hide-scrollbars','--user-data-dir='+path.join(root,'p-'+name),...args],
+  {encoding:'utf8',timeout:40000,maxBuffer:32*1024*1024},(e,out)=>e?no(e):ok(out)));
+
+const options={quickWater:{quick:'water+'},quickWalk:{quick:'walk10'},quickFood:{quick:'food'},quickWeight:{quick:'weight'},quickMove:{quick:'move'},quickSleep:{quick:'sleep'},quickCancel:{quick:'weight'},
+  quickFailure:{quick:'water+',failing:true},quickNewUser:{quick:'food',stored:''},firstRun:{stored:''},firstRunImport:{stored:''},broken:{stored:'{"days":'}};
+const sizes={screenFit:[[320,568],[360,700],[412,915],[740,360]]};
+const screens={summary:"go('day')",food:"go('day','food')",move:"go('day','move')",health:"go('day','health')",weight:"Session.state.savingsFrom='2026-12-20';go('journey')",calendar:"go('journey','calendar')",
+  awards:"go('journey','awards')",foods:"go('foods')",section:"go('foods','','category:legumes')",settings:"go('settings')",modes:"go('settings','','modes')",data:"go('settings','','data')",profile:"go('settings','','profile')",
+  travel:"Actions.run('setTrip',[1]);go('day')",streak:"Actions.run('streakDetails')",picker:"Actions.run('addFood',[2])",portion:"Actions.run('addFood',[2]);Actions.run('pickFood',['e0'])",quickadd:"Actions.run('quickAdd')",details:"Actions.run('energyDetails',[Dates.today()])",savings:"Actions.run('savingsDetails')",goals:"Actions.run('chooseGoals')"};
+const helpers=fs.readFileSync(path.join(__dirname,'browser-page.js'),'utf8');
+
+(async()=>{
+  let failed=0;const used=new Set(),jobs=[];
+  for(const [name,test] of Object.entries(cases))for(const size of sizes[name]||[[360,700]])jobs.push(async()=>{
+    const id=name+(sizes[name]?'-'+size.join('x'):'');
+    const text=await open(id,['--virtual-time-budget=9000','--window-size=1000,1000','--dump-dom',page(id,options[name]||{},`${helpers}runCase(${test.toString().replace(/^async \w+/,'async function')})`,size)]);
+    const found=text.match(/<pre id="out">([^<]*)/)?.[1]?.replaceAll('&gt;','>').replaceAll('&amp;','&'),out=found?JSON.parse(found):{result:'no result',used:[]};
+    out.used.forEach(a=>used.add(a));if(out.result!=='PASS')failed++;console.log(out.result==='PASS'?'ok  ':'FAIL',id,out.result==='PASS'?'':out.result)});
+  if(shots){fs.mkdirSync(shots,{recursive:true});
+    for(const [name,script] of Object.entries(screens))jobs.push(()=>open('s-'+name,['--window-size=500,700','--virtual-time-budget=3000','--screenshot='+path.resolve(shots,name+'.png'),page('s-'+name,{},helpers+script+";$('#toast').hidden=true")]))}
+  // Four browsers at a time keeps the machine responsive.
+  await Promise.all(Array.from({length:4},async()=>{for(let job;job=jobs.shift();)await job().catch(e=>{failed++;console.log('FAIL',e.message.slice(0,300))})}));
+  fs.rmSync(root,{recursive:true,force:true,maxRetries:5,retryDelay:200});
+  // Every action the interface offers must have been pressed by some scenario.
+  const ui=path.join(assets,'js/ui'),offered=new Set(fs.readdirSync(ui).flatMap(f=>[...fs.readFileSync(path.join(ui,f),'utf8').matchAll(/Actions\.(?:tap|submit|input|change)\('(\w+)'/g)].map(m=>m[1])));
+  const untouched=[...offered].filter(a=>!used.has(a));if(untouched.length){failed++;console.log('FAIL never exercised:',untouched.join(', '))}
+  if(failed){process.exitCode=1;console.log(failed+' failed');return}console.log('Browser tests passed: '+Object.keys(cases).length+' scenarios, '+offered.size+' actions');
+})();

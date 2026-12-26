@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">رفيق الوزن</string>
+    <string name="widget_open">فتح رفيق الوزن</string>
+    <string name="widget_food">🍽\nأكل</string>
+    <string name="widget_water">💧\nكوب ماء</string>
+    <string name="widget_walk">🚶\nمشي 10 د</string>
+    <string name="widget_weight">⚖\nوزن</string>
+    <string name="widget_move">🏃 حركة أخرى</string>
+    <string name="widget_sleep">🌙 نوم</string>
+</resources>
