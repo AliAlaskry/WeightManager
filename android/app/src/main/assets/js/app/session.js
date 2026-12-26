@@ -1,9 +1,9 @@
 // Owns the open document: loading, saving, derived results and safe recalculation.
 const Session=(()=>{
-  let state=null,status='loading',stored='',problem='',streak=null;
+  let state=null,status='loading',stored='',problem='',streak=null,includedEntry=0;
 
   function load(){
-    let text='';
+    let text='';includedEntry=0;
     try{
       text=Device.read();
       const parsed=text?JSON.parse(text):null;
@@ -15,7 +15,13 @@ const Session=(()=>{
       }else state=parsed?Migrations.upgrade(parsed):Migrations.fresh();
       status='ready';refresh();
     }catch(e){state=null;status='broken';problem=text}
+    if(configured())takeWidgetEntries();
     return status;
+  }
+  function takeWidgetEntries(){
+    const entries=Device.widgetEntries();if(!entries.length)return;
+    includedEntry=Math.max(...entries.map(e=>e.id));
+    for(const k of WidgetEntries.apply(state,entries,day))commit(k);
   }
   const refresh=()=>{streak=configured()?Streak.evaluate(state):null};
   const configured=()=>status==='ready'&&!!Journal.computePlan(state,Dates.today());
@@ -31,15 +37,15 @@ const Session=(()=>{
   }
   function widgetSummary(){
     const today=Dates.today(),day=state.days[today],e=Journal.energy(state,today),next=Coach.next(state,today,streak);
-    const goals=Goals.selected(state,'daily'),done=goals.filter(g=>Goals.claimOf(state,g,today)).length;
+    const goals=Goals.listed(state,'daily',today).filter(g=>Goals.isActive(state,g.id,today)),done=goals.filter(g=>Goals.claimOf(state,g,today)).length;
     // The widget shows the entry of the current date, so it stays right when the app is not opened.
     const known=new Map(),forecast=Array.from({length:7},(_,i)=>{
       const date=Dates.shift(today,i),s=i?Streak.evaluate(state,date,known):streak;
       return {date,streak:s.count,shields:s.shields,calm:s.balance<0,paused:s.sick,repair:s.repair?.count||0,counted:i===0&&Journal.foodLogged(day)};
     });
-    return {date:today,forecast,best:streak.best.count,todayXp:streak.todayXp,dailyDone:done,dailyTotal:goals.length,
-      remaining:Math.round(e.remaining),target:Math.round(e.target),water:Numbers.parse(day?.water),waterGoal:state.settings.waterGoal||2,
-      minutes:Math.round(e.minutes),coach:next.title,route:next.route};
+    return {date:today,forecast,dailyDone:done,dailyTotal:goals.length,
+      remaining:Math.round(e.remaining),target:Math.round(e.target),water:Numbers.parse(day?.water),
+      minutes:Math.round(e.minutes),walkGain:Math.round(WidgetEntries.walkGain(state,today)),coach:next.title,route:next.route};
   }
   /** Persist after a change on day k. Returns newly earned goals and any streak milestone. */
   function commit(k=Dates.today(),{weightChanged=false}={}){
@@ -52,14 +58,14 @@ const Session=(()=>{
       refresh();state.widgetSummary=widgetSummary();
     }
     const milestone=streak&&streak.count>before&&Streak.rules.milestones.includes(streak.count)?streak.count:0;
-    const text=JSON.stringify(state),ok=Device.write(text);if(ok)stored=text;
+    const text=JSON.stringify(state),ok=Device.write(text,includedEntry);if(ok){stored=text;includedEntry=0}
     return {ok,earned,milestone};
   }
   /** Pick up entries written by the widget while the app was in the background. */
   function reloadIfChanged(){
     if(status!=='ready')return false;
     let text;try{text=Device.read()}catch{return false}
-    if(!text||text===stored)return false;
+    if(!text||text===stored&&!Device.widgetEntries().some(e=>e.id>includedEntry))return false;
     load();return true;
   }
   function replace(document){

@@ -1,6 +1,8 @@
 // The fixed streak bar and its details sheet.
 const StreakView=(()=>{
   const days=n=>Numbers.whole(n)+(n===1?' يوم':n===2?' يومان':n<=10?' أيام':' يوماً');
+  /** 1 نقطة، 3 نقاط، 40 نقطة: only 3 to 10 take the plural. */
+  const points=n=>{const v=Math.round(n),last=v%100;return Numbers.whole(v)+(last>=3&&last<=10?' نقاط':' نقطة')};
   const shields=s=>html`<span class="shields" aria-label="دروع ${s.shields} من 2">${[0,1].map(i=>html`<i class="${i<s.shields?'on':''}">${icon('shield')}</i>`)}</span>`;
   function mood(s){
     if(s.sick)return 'محفوظة أثناء وضع المرض';
@@ -14,7 +16,7 @@ const StreakView=(()=>{
     return html`<button type="button" class="streak ${s.balance<0||s.sick?'calm':''}" ${Actions.tap('streakDetails')}>
       <span class="flame" aria-hidden="true">🔥</span><b class="count">${Numbers.whole(s.count)}</b>
       <span class="mood"><b>${s.count===1?'يوم استمرارية':'أيام استمرارية'}</b><small>${mood(s)}</small></span>
-      ${shields(s)}<span class="xp"><bdi dir="ltr">${s.todayXp?'+':''}${Numbers.whole(s.todayXp)}</bdi><small>XP اليوم</small></span></button>`;
+      ${shields(s)}<span class="xp"><bdi dir="ltr">${s.todayXp?'+':''}${Numbers.whole(s.todayXp)}</bdi><small>نقاط اليوم</small></span></button>`;
   }
   function balance(s){
     const {minBalance,maxBalance}=Streak.rules,share=v=>(v-minBalance)/(maxBalance-minBalance)*100;
@@ -26,11 +28,11 @@ const StreakView=(()=>{
     const s=Session.streak,next=Streak.nextMilestone(s.count);
     Overlay.sheet('سلسلتك',html`<div class="hero"><span class="flame">🔥</span><b>${days(s.count)}</b><small>${mood(s)}</small></div>
       ${balance(s)}
-      <div class="stats three">${Ui.stat('XP السلسلة',Numbers.whole(s.xp))}${Ui.stat('أفضل سلسلة',days(s.best.count))}${Ui.stat('المحطة القادمة',days(next))}</div>
+      <div class="stats three">${Ui.stat('أفضل سلسلة',days(s.best.count))}${Ui.stat('اليوم كسبت',points(s.todayXp))}${Ui.stat('المحطة القادمة',days(next))}</div>
       <ul class="rules"><li>اليوم يتحسب بتسجيل وجبتين.</li><li>درع جديد كل 7 أيام، ويغطي يوماً فائتاً وحده.</li>
         <li>لو فاتك يوم بلا درع، سجّل اليومين التاليين لترجع سلسلتك.</li></ul>
       ${Ui.button('السجل والإنجازات',Actions.tap('openAwards'),'soft wide')}`);
   }
-  Actions.register({streakDetails:details,openAwards:()=>Router.go('journey','awards')});
-  return {bar,balance,days,mood};
+  Actions.register({streakDetails:details,openAwards:()=>Router.visit('journey','awards')});
+  return {bar,balance,days,points,mood};
 })();

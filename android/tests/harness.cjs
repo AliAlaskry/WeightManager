@@ -5,18 +5,21 @@ const scripts=[...fs.readFileSync(path.join(assets,'index.html'),'utf8').matchAl
 
 /** options: now (ISO text), stored (document text), readFails */
 function boot({now='2026-12-26T14:00:00',stored='',readFails=false}={}){
-  const clock={now:new Date(now).getTime()},device={stored,writes:0,backups:{},fail:false};
+  const clock={now:new Date(now).getTime()},device={stored,writes:0,backups:{},fail:false,entries:[],lastEntry:0};
   class MovableDate extends Date{constructor(...a){a.length?super(...a):super(clock.now)}static now(){return clock.now}}
   const Native={
     read(){if(readFails)throw Error('unreadable');return device.stored},
-    write(text){if(device.fail)return false;device.stored=text;device.writes++;return true},
+    widgetEntries:()=>JSON.stringify(device.entries),
+    write(text,included){if(device.fail)return false;device.entries=device.entries.filter(e=>e.id>included);device.stored=text;device.writes++;return true},
     keepBackup(slot){if(device.fail)return false;device.backups[slot]=device.stored;return true},
     readBackup:slot=>device.backups[slot],backups:()=>'[]'
   };
   const context=vm.createContext({window:{Native},structuredClone,Date:MovableDate,console});
   for(const file of scripts.filter(s=>!s.startsWith('js/ui/')&&s!=='js/main.js'))
     vm.runInContext(fs.readFileSync(path.join(assets,file),'utf8'),context,{filename:file});
-  return {device,run:code=>vm.runInContext(code,context),json:code=>JSON.parse(vm.runInContext('JSON.stringify('+code+')',context)),
+  /** What a tap on the widget leaves behind. */
+  const tapWidget=(kind,at='2026-12-26T13:00:00.000')=>device.entries.push({id:++device.lastEntry,date:at.slice(0,10),at,kind});
+  return {device,tapWidget,run:code=>vm.runInContext(code,context),json:code=>JSON.parse(vm.runInContext('JSON.stringify('+code+')',context)),
     set now(iso){clock.now=new Date(iso).getTime()}};
 }
 const profile="{weight:105,height:174,age:24,sex:'male',rate:0.3,target:85}";

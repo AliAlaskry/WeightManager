@@ -36,20 +36,23 @@ const LibraryPage=(()=>{
       ${Portions.unitsFor(f).slice(0,-1).map(u=>html`<p class="between"><span>${u.label} · ${Numbers.quantity(u.grams)} جم</span><b>${Numbers.whole(u.grams*f.cal/100)} سعرة</b></p>`)}
       <div class="row">${Ui.button('تعديل القيم',Actions.tap('editFood',id),'soft')}${Ui.button('الوحدات',Actions.tap('editUnits',id),'soft')}</div>`);
   }
-  function edit(id,category){
-    const f=find(id)||{name:'',cal:'',p:'',category:category||none};
-    Overlay.sheet(id?'تعديل الصنف':'صنف جديد',html`<form ${Actions.submit('saveFoodEntry',id||'')}>${Fields.text('name','الاسم',f.name,80)}<div class="grid">
+  /** With thenLog the new food continues straight to its portion, for a food found missing while logging. */
+  function edit(id,category,name='',thenLog=false){
+    const f=find(id)||{name,cal:'',p:'',category:category||none};
+    Overlay.sheet(id?'تعديل الصنف':'صنف جديد',html`<form ${Actions.submit('saveFoodEntry',id||'',thenLog)}>${Fields.text('name','الاسم',f.name,80)}<div class="grid">
       ${Fields.number('cal','السعرات / 100 جم',f.cal,{min:0,max:900,step:'any',required:true})}${Fields.number('p','البروتين / 100 جم',f.p,{min:0,max:100,step:'any',required:true})}</div>
-      ${Fields.select('category','القسم',sections().map(c=>[c.id,c.name]),f.category)}<p class="muted">خذ القيم من ملصق العبوة إن وُجد. الوجبات المسجلة سابقاً لا تتغير.</p><button>حفظ الصنف</button></form>`);
+      ${Fields.select('category','القسم',sections().map(c=>[c.id,c.name]),f.category)}<p class="muted">خذ القيم من ملصق العبوة إن وُجد. الوجبات المسجلة سابقاً لا تتغير.</p><button>${thenLog?'حفظ وتحديد الكمية':'حفظ الصنف'}</button></form>`);
   }
   /** Energy cannot exceed fat's 9 kcal/g, nor be below what the protein alone provides. */
   const plausible=(cal,p)=>cal>=p*4*0.9&&(cal===0||cal<=p*4+(100-p)*9);
-  function saveEntry(id,data){
+  function saveEntry(id,thenLog,data){
     const value={name:data.name.trim(),cal:Numbers.parse(data.cal),p:Numbers.parse(data.p),category:data.category};
     if(!plausible(value.cal,value.p)){Overlay.notice('راجع القيم: السعرات لا تتناسب مع البروتين');return}
     if(state().foods.some(f=>f.id!==id&&FoodLog.simplify(f.name)===FoodLog.simplify(value.name))){Overlay.notice('يوجد صنف بنفس الاسم');return}
-    Changes.document(s=>{const f=find(id);
-      if(f){if(f.cal!==value.cal||f.p!==value.p)delete f.recipe;Object.assign(f,value)}else s.foods.push({id:newId(),...value})},'تم حفظ الصنف');
+    const added=newId();
+    const ok=Changes.document(s=>{const f=find(id);
+      if(f){if(f.cal!==value.cal||f.p!==value.p)delete f.recipe;Object.assign(f,value)}else s.foods.push({id:added,...value})},'تم حفظ الصنف');
+    if(ok&&thenLog)Actions.run('pickFood',[added]);
   }
   function recipeSheet(query=''){
     const cooked=recipe.reduce((s,r)=>s+r.grams,0);
@@ -67,7 +70,7 @@ const LibraryPage=(()=>{
     const v=recipeValues(makes);document.querySelector('#recipePreview').textContent=Numbers.whole(v.cal)+' سعرة · '+Numbers.quantity(v.p)+' جم بروتين لكل 100 جم';
   }
   Router.register('foods',{render:page});
-  Actions.register({foodInfo:info,editFood:edit,saveFoodEntry:saveEntry,previewRecipe,
+  Actions.register({foodInfo:info,editFood:(id,category)=>edit(id,category),addMissingFood:name=>edit('',none,name,true),saveFoodEntry:saveEntry,previewRecipe,
     searchLibrary:input=>{document.querySelector('#library').innerHTML=render(results(input.value))},
     deleteFood:id=>Overlay.confirm('حذف الصنف','حذف '+find(id).name+' من المكتبة؟ وجباتك السابقة تبقى كما هي.','حذف',Actions.tap('deleteFoodNow',id)),
     deleteFoodNow:id=>Changes.document(s=>{s.foods=s.foods.filter(f=>f.id!==id)},'تم حذف الصنف'),
@@ -75,7 +78,7 @@ const LibraryPage=(()=>{
     saveCategory(id,data){const name=data.name.trim();if(sections().some(c=>c.id!==id&&c.name===name)){Overlay.notice('الاسم مستخدم بالفعل');return}
       Changes.document(s=>{const c=s.categories.find(c=>c.id===id);if(c)c.name=name;else s.categories.push({id:newId(),name})},'تم حفظ القسم')},
     deleteCategory:id=>Overlay.confirm('حذف القسم','أصنافه ستنتقل إلى «بدون قسم».','حذف القسم',Actions.tap('deleteCategoryNow',id)),
-    deleteCategoryNow(id){Router.view.detail=null;Changes.document(s=>{for(const f of s.foods)if(f.category===id)f.category=none;s.categories=s.categories.filter(c=>c.id!==id)},'تم حذف القسم')},
+    deleteCategoryNow(id){Router.leave();Changes.document(s=>{for(const f of s.foods)if(f.category===id)f.category=none;s.categories=s.categories.filter(c=>c.id!==id)},'تم حذف القسم')},
     newRecipe(){recipe=[];recipeSheet()},removeIngredient(i){recipe.splice(i,1);recipeSheet()},
     addIngredient(data){const wanted=FoodLog.simplify(data.food),food=state().foods.find(f=>FoodLog.simplify(f.name)===wanted);
       if(!food){Overlay.notice('اختر مكوناً من القائمة');return}recipe.push({food:{id:food.id,name:food.name,cal:food.cal,p:food.p},grams:Numbers.parse(data.grams)});recipeSheet()},

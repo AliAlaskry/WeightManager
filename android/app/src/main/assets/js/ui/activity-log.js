@@ -22,14 +22,15 @@ const ActivityLog=(()=>{
     a.minutes=v.minutes;a.distance=v.distance;
     Changes.day(date(),d=>{if(i>=0)d.activities[i]=a;else d.activities.push(a)},'حركة رائعة · حرق '+Numbers.whole(v.burn)+' سعرة');
   }
-  const measures={weight:{label:'الوزن (كجم)',title:'وزنك',max:350},waist:{label:'الخصر (سم)',title:'مقاس الخصر',max:250}};
+  const measures={weight:{label:'الوزن (كجم)',title:'وزن اليوم',max:350},waist:{label:'الخصر (سم)',title:'مقاس الخصر',max:250}};
   function openMeasure(field){
     const m=measures[field],last=Journal.readings(state(),field).filter(r=>r.date<=date()).at(-1)?.weight||state().settings[field]||'';
-    Overlay.sheet(m.title,html`<form ${Actions.submit('saveMeasure',field)}>${Fields.number('value',m.label,day()?.[field]||'',{min:30,max:m.max,step:0.1,required:true,placeholder:last,hint:last?'آخر قيمة '+last:''})}<button>حفظ</button></form>`);
+    Overlay.sheet(m.title+(date()===Dates.today()?'':' · '+Dates.label(date())),html`<form ${Actions.submit('saveMeasure',field)}>${Fields.number('value',m.label,day()?.[field]||'',{min:30,max:m.max,step:0.1,required:true,placeholder:last,hint:last?'آخر قيمة '+last:''})}<button>حفظ</button></form>`);
     document.querySelector('#sheet input').focus();
   }
   function amountSheet(title,action,label,value,max){
     Overlay.sheet(title,html`<form ${Actions.submit(action)}>${Fields.number('value',label,value||'',{min:0,max,step:0.01,required:true})}<button>حفظ</button></form>`);
+    document.querySelector('#sheet input').focus();
   }
   function weightMessage(value){
     const previous=Journal.readings(state()).filter(r=>r.date<date()).at(-1)?.weight;

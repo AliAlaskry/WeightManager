@@ -6,7 +6,9 @@ const Device=(()=>{
   return {
     /** Throws when storage exists but cannot be read, so callers never mistake it for a new user. */
     read:()=>call('read')||'',
-    write:text=>{try{return call('write',text)!==false}catch{return false}},
+    /** Save, and drop the widget entries up to the given id in the same transaction. */
+    write:(text,includedEntry=0)=>{try{return call('write',text,includedEntry)!==false}catch{return false}},
+    widgetEntries:()=>{try{return json(call('widgetEntries'),[])}catch{return []}},
     keepBackup:slot=>{try{return call('keepBackup',slot)!==false}catch{return false}},
     backups:()=>json(call('backups'),[]),
     readBackup:slot=>call('readBackup',slot)||'',

@@ -6,7 +6,7 @@ Session.load();
 const App={
   goBack:()=>Router.back(),
   receiveBackup:text=>SettingsPage.receiveBackup(text),
-  reminderResult(ok){Router.draw();Overlay.notice(ok?'تم حفظ التذكير':'الإشعارات غير مسموحة. فعّلها من إعدادات Android.')},
+  reminderResult(ok){if(ok&&Router.view.detail==='reminder')Router.leave();else Router.draw();Overlay.notice(ok?'تم حفظ التذكير':'الإشعارات غير مسموحة. فعّلها من إعدادات Android.')},
   notice:message=>Overlay.notice(message),
   open(route){if(!Session.configured()){Router.draw();return}Router.go('day');if(Quick.has(route))Actions.run('route',[route])},
   /** The app came back to the front: pick up widget entries and a possible new day. */
@@ -20,7 +20,7 @@ const App={
   }
 };
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)App.resume()});
-setInterval(()=>{if(!document.hidden&&!Overlay.isOpen())App.resume()},60000);
+setInterval(()=>{if(document.hidden||Overlay.isOpen()||Router.quick)return;App.resume();Router.refreshLive()},60000);
 
 const quickRoute=new URLSearchParams(location.search).get('quick');
 if(quickRoute)Quick.start(quickRoute);

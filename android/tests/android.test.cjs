@@ -13,12 +13,21 @@ test('every device call of the page has a native method with the same number of 
 });
 test('every script Android runs exists in the page',()=>{const app=read(assets,'js/main.js');for(const name of found(all,/App\.(\w+)\(/g))assert.match(app,new RegExp('\\b'+name+'[(:]'),name)});
 test('widget buttons: each view exists and each route is known to the page',()=>{
-  const ids=found(source('WidgetRenderer'),/R\.id\.(\w+)/g),layout=read(main,'res/layout/widget.xml'),quick=read(assets,'js/ui/quick.js');for(const id of ids)assert.ok(layout.includes('@+id/'+id+'"'),id);
-  const routes=found(source('WidgetRenderer').match(/ROUTES = \{([^}]*)/)[1],/"([^"]+)"/g);assert.equal(routes.length,6);for(const r of routes)assert.match(quick,new RegExp("[ {,\\n]'?"+r.replace('+','\\+')+"'?:"),r);
-  for(const tag of found(layout,/<([A-Z]\w+)/g))assert.ok(['LinearLayout','TextView','ProgressBar'].includes(tag),tag+' is not allowed in a widget');
+  const ids=found(source('WidgetRenderer'),/R\.id\.(\w+)/g),sheet=n=>read(main,'res/layout/widget_'+n+'.xml'),layout=['small','medium','large','actions'].map(sheet).join(''),quick=read(assets,'js/ui/quick.js');for(const id of ids)assert.ok(layout.includes('@+id/'+id+'"'),id);
+  for(const n of ['small','medium','large'])for(const id of ['widget_header','widget_remaining','widget_food','widget_water','widget_walk'])assert.ok((sheet(n)+(n==='small'?'':sheet('actions'))).includes('@+id/'+id+'"'),n+' '+id);
+  const routes=found(source('WidgetRenderer').match(/ROUTES = \{([^}]*)/)[1],/"([^"]+)"/g);assert.deepEqual(routes,['food','weight','move','sleep']);for(const r of routes)assert.match(quick,new RegExp("[ {,\\n]'?"+r.replace('+','\\+')+"'?:"),r);
+  for(const tag of found(layout,/<([A-Z]\w+)/g))assert.ok(['LinearLayout','FrameLayout','TextView','ImageView','ProgressBar'].includes(tag),tag+' is not allowed in a widget');
 });
+test('widget resources: every reference exists, and night has every colour',()=>{
+  const files=dir=>fs.readdirSync(path.join(main,'res',dir)).map(f=>[f.replace('.xml',''),read(main,'res',dir,f)]),every=[...files('layout'),...files('drawable'),...files('xml'),...files('values'),...files('values-v31')].map(f=>f[1]).join('')+read(main,'AndroidManifest.xml');
+  const names=(dir,tag)=>files(dir).flatMap(f=>found(f[1],new RegExp('<'+tag+' name="([\\w.]+)"','g'))),known={drawable:files('drawable').map(f=>f[0]),layout:files('layout').map(f=>f[0]),xml:files('xml').map(f=>f[0]),color:names('values','color'),string:names('values','string'),style:names('values','style'),dimen:names('values','dimen')};
+  for(const [kind,list] of Object.entries(known)){for(const name of found(every,new RegExp('"?@'+kind+'/([\\w.]+)','g')))assert.ok(list.includes(name),kind+'/'+name);for(const name of found(all,new RegExp('R\\.'+kind+'\\.(\\w+)','g')))assert.ok(list.includes(name)||name==='',kind+'.'+name)}
+  assert.deepEqual(names('values-night','color'),known.color);
+});
+test('one-tap kinds are the ones the page can apply',()=>{const kinds=found(source('WidgetActionReceiver'),/(?:WATER|WALK) = "(\w+)"/g),page=read(assets,'js/app/widget-entries.js');for(const kind of [...source('WidgetActionReceiver').matchAll(/(WATER|WALK|UNDO) = "(\w+)"/g)].filter(m=>m[1]!=='UNDO').map(m=>m[2]))assert.match(page,new RegExp('\\b'+kind+'\\(day'));
+  assert.match(source('WidgetSummary'),/CUP = 0\.25/);assert.match(page,/cup=0\.25/);assert.match(source('WidgetSummary'),/WALK_MINUTES = 10/);assert.match(page,/walkMinutes=10/)});
 test('manifest: local only, quick window separate from the app',()=>{
-  const m=read(main,'AndroidManifest.xml');assert.doesNotMatch(m,/INTERNET|ACCESS_|READ_|WRITE_/);assert.match(m,/QuickEntryActivity" android:exported="false"/);assert.match(m,/taskAffinity=""/);
+  const m=read(main,'AndroidManifest.xml');assert.doesNotMatch(m,/INTERNET|ACCESS_|READ_|WRITE_/);assert.match(m,/QuickEntryActivity" android:exported="false"/);assert.match(m,/WidgetActionReceiver" android:exported="false"/);assert.match(m,/taskAffinity=""/);
   for(const name of found(m,/android:name="\.(\w+)"/g))assert.ok(fs.existsSync(path.join(java,name+'.java')),name);
 });
 
@@ -42,6 +51,13 @@ test('storage: five daily copies are kept, named copies are never pruned',()=>{
   const rows=s.db.prepare('SELECT slot,json FROM backup ORDER BY slot').all();assert.deepEqual(rows.map(r=>r.slot),['before-update',...[5,6,7,8,9].map(i=>'daily-2026-12-0'+i)]);assert.equal(rows.at(-1).json,'{"n":8}','copy holds the previous day');
 });
 
+test('storage: widget entries leave only with the document that includes them, and ids are never reused',()=>{
+  const {db}=storage(),text=source('Store'),sql=start=>text.match(new RegExp('"('+start.replace(/[()*]/g,'\\$&')+'[^"]*)"'))[1];db.exec(sql('CREATE TABLE IF NOT EXISTS entry'));
+  const add=kind=>db.prepare(sql('INSERT INTO entry')).run('2026-12-26T10:00:00.000',kind),ids=()=>db.prepare(sql('SELECT id,at,kind FROM entry')).all().map(r=>r.id),drop=id=>db.prepare(sql('DELETE FROM entry')).run(id);
+  add('water');add('walk');drop(0);assert.deepEqual(ids(),[1,2]);add('water');drop(2);assert.deepEqual(ids(),[3],'a tap during the save stays');drop(3);add('water');assert.deepEqual(ids(),[4]);
+  db.exec('DELETE FROM entry WHERE '+sql('id=(SELECT max'));assert.deepEqual(ids(),[]);
+});
+
 const home=process.env.JAVA_HOME,jar=process.env.ANDROID_JAR||process.env.ANDROID_HOME&&path.join(process.env.ANDROID_HOME,'platforms/android-35/android.jar');
 test('widget and reminder decisions of the shipped Java code',{skip:home&&jar?false:'JAVA_HOME and ANDROID_HOME are not set'},()=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'weight-java-')),bin=name=>path.join(home,'bin',name+(process.platform==='win32'?'.exe':''));
@@ -51,25 +67,28 @@ test('widget and reminder decisions of the shipped Java code',{skip:home&&jar?fa
     // javac on Windows cannot open paths with Arabic letters, so it compiles copies.
     const files=[java,path.join(__dirname,'java/org/json'),path.join(__dirname,'java/com/weightmanager/app')].flatMap(d=>fs.readdirSync(d).map(f=>{const to=path.join(dir,f);fs.copyFileSync(path.join(d,f),to);return to}));
     execFileSync(bin('javac'),['-nowarn','-encoding','UTF-8','-d',dir,'-cp',jar,...files,stub],{stdio:'pipe'});
-    const cases=[],add=(name,document,date,expected)=>{const file=path.join(dir,'d'+cases.length+'.json');fs.writeFileSync(file,document);cases.push({name,file,date,expected})};
+    const cases=[],add=(name,document,date,expected,entries=[])=>{const file=path.join(dir,'d'+cases.length+'.json');fs.writeFileSync(file,document);fs.writeFileSync(file+'.entries',JSON.stringify(entries));cases.push({name,file,date,expected})};
     const doc=(days,edit='')=>{const a=journal(days);if(edit)a.run(edit+';Session.commit()');return a.device.stored},today='2026-12-26';
     const three=doc([1900,1900,1900]),open=doc([1900,1900,null]);
     add('counted today',three,today,{streak:3,shields:1,remaining:200,due:false,status:/اتحسب/});
-    add('next morning',three,'2026-12-27',{streak:3,remaining:2100,xp:0,due:true,status:/لتكبر/,title:/🔥 سلسلتك 3/});
+    add('next morning',three,'2026-12-27',{streak:3,remaining:2100,due:true,status:/لتكبر/,title:/🔥 سلسلتك 3/});
     add('a shield covers a missed day',three,'2026-12-28',{streak:3,shields:0,due:true});
     add('chain can be repaired',three,'2026-12-29',{streak:0,repair:3,due:true,status:/لترجع سلسلة 3/,title:/سلسلة 3/});
     add('not opened for a month',three,'2027-01-26',{streak:0,due:true,status:/ابدأ/});
     add('nothing logged yet',open,today,{streak:2,due:true,status:/ابدأ يومك/});
     add('one meal logged',doc([1900,1900,null],'eat(Dates.today(),700,1)'),today,{remaining:1400,due:true,status:/وجبة كمان/});
-    add('over the target',doc([1900,3500]),today,{remaining:-1400,due:false,status:/رقمك محفوظ/,left:/فوق هدفك بـ 1,400/});
+    add('over the target',doc([1900,3500]),today,{remaining:-1400,due:false,status:/رقمك محفوظ/,left:/فوق هدفك/});
     add('sick',doc([1900,1900,null],'Session.state.streakPauses.push({start:Dates.today(),end:null})'),today,{streak:2,due:false,status:/سلامتك/});
-    add('water and XP',doc([1900],'Session.day(Dates.today()).water=2'),today,{water:2,xp:45});
+    add('water and goals',doc([1900],'Session.day(Dates.today()).water=2'),today,{water:2,goals:'1/3'});
+    const tapped=(kind,date=today)=>({id:1,date,kind,at:date+'T10:00:00.000'});
+    add('taps show at once',doc([1900],'Session.day(Dates.today()).water=1'),today,{water:1.5,minutes:10,remaining:246,water_done:'✓ كوب ماء · 1.5 لتر',walk_done:/اليوم 10 د/},[tapped('water'),tapped('walk'),tapped('water'),tapped('water','2026-12-25')]);
+    add('taps after midnight',three,'2026-12-27',{water:0.25,remaining:2100},[tapped('water','2026-12-27'),tapped('walk')]);
     add('document of 2.10.0',read(__dirname,'fixtures/state-2.10.0.json'),'2026-12-25',{available:true});
     add('new user','',today,{available:false,due:false,status:/افتح التطبيق/});add('damaged','{"widgetSummary":{',today,{available:false,due:false});
     const lines=execFileSync(bin('java'),['-Dfile.encoding=UTF-8','-cp',dir+path.delimiter+jar,'com.weightmanager.app.WidgetProbe',...cases.flatMap(c=>[c.file,c.date])],{encoding:'utf8'}).trim().split(/\r?\n/);
     cases.forEach(({name,expected},i)=>{
-      const [available,streak,shields,repair,remaining,water,xp,due,status,left,title]=lines[i].split('|');
-      const got={available:available==='true',streak:+streak,shields:+shields,repair:+repair,remaining:+remaining,water:+water,xp:+xp,due:due==='true',status,left,title};
+      const [available,streak,shields,repair,remaining,water,minutes,goals,due,status,left,title,water_done,walk_done]=lines[i].split('|');
+      const got={available:available==='true',streak:+streak,shields:+shields,repair:+repair,remaining:+remaining,water:+water,minutes:+minutes,goals,water_done,walk_done,due:due==='true',status,left,title};
       for(const [key,value] of Object.entries(expected))value instanceof RegExp?assert.match(got[key],value,name):assert.equal(got[key],value,name+': '+key);
     });
   }finally{fs.rmSync(dir,{recursive:true,force:true})}

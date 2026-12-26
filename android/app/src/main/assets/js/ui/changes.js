@@ -5,7 +5,7 @@ const Changes=(()=>{
     if(!result.ok){Overlay.notice('تعذر الحفظ. صدّر نسخة احتياطية من الإعدادات.');return}
     if(result.milestone)Overlay.celebrate(StreakView.days(result.milestone)+' استمرارية','مبروك، التزامك يستحق الاحتفال');
     const goal=result.earned[0];
-    Overlay.notice(goal?'🎯 '+goal.name+' +'+goal.xp+' XP':message,undoAction);
+    Overlay.notice(goal?'🎯 '+goal.name+' +'+StreakView.points(goal.xp):message,undoAction);
   }
   /** Edit one day. The previous version of the day is kept for an immediate undo. */
   function day(k,edit,message,{weightChanged=false,close=true}={}){
@@ -19,10 +19,10 @@ const Changes=(()=>{
     if(Router.quick&&(close||!result.ok))Quick.done(result.ok?message:'تعذر الحفظ، حاول من التطبيق');
     return result.ok;
   }
-  /** Edit settings, library or goals. */
+  /** Edit settings, library or goals. The message may be a function when it depends on the edit. */
   function document(edit,message){
     Session.reloadIfChanged();edit(state());const result=Session.commit();
-    Overlay.close();Router.draw();announce(result,message);return result.ok;
+    Overlay.close();Router.draw();announce(result,typeof message==='function'?message():message);return result.ok;
   }
   const state=()=>Session.state;
   Actions.register({undo(){

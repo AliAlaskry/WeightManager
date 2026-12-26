@@ -19,8 +19,8 @@ const data=sample();
 /** Fixed clock and a stand-in for the Android bridge that records calls. */
 const native=({stored=data,failing=false})=>`<script>
   window.skew=0;{const Real=Date,start=Real.now(),base=new Real('2026-12-26T14:00:00').getTime();Date=class extends Real{constructor(...a){a.length?super(...a):super(Date.now())}static now(){return base+Real.now()-start+skew}}}
-  window.stored=${JSON.stringify(stored).replaceAll('<','\\u003c')};window.backup=${JSON.stringify(data).replaceAll('<','\\u003c')};window.finished=null;window.failing=${failing};window.calls={};
-  window.Native={read:()=>window.stored,write:t=>{if(window.failing)return false;window.stored=t;return true},keepBackup:()=>!window.failing,readBackup:()=>window.backup,
+  window.stored=${JSON.stringify(stored).replaceAll('<','\\u003c')};window.backup=${JSON.stringify(data).replaceAll('<','\\u003c')};window.finished=null;window.failing=${failing};window.calls={};window.widgetTaps=[];
+  window.Native={read:()=>window.stored,widgetEntries:()=>JSON.stringify(widgetTaps),write:(t,included)=>{if(window.failing)return false;window.widgetTaps=widgetTaps.filter(e=>e.id>included);window.stored=t;return true},keepBackup:()=>!window.failing,readBackup:()=>window.backup,
     backups:()=>'[{"slot":"daily-2026-12-25","at":1798200000000},{"slot":"before-update","at":1798100000000}]',reminderSettings:()=>'{"enabled":false,"hour":19,"minute":0}',finish:m=>{window.finished=m}};
   for(const name of ['exportJson','importJson','setReminder','pinWidget'])window.Native[name]=(...a)=>{window.calls[name]=a;return true};</script>`;
 const source=fs.readFileSync(path.join(assets,'index.html'),'utf8').replace(/(src|href)="(js|style)/g,(m,a,b)=>a+'="'+url(assets)+'/'+b);
@@ -38,9 +38,9 @@ const open=(name,args)=>new Promise((ok,no)=>execFile(chrome,['--headless','--di
 const options={quickWater:{quick:'water+'},quickWalk:{quick:'walk10'},quickFood:{quick:'food'},quickWeight:{quick:'weight'},quickMove:{quick:'move'},quickSleep:{quick:'sleep'},quickCancel:{quick:'weight'},
   quickFailure:{quick:'water+',failing:true},quickNewUser:{quick:'food',stored:''},firstRun:{stored:''},firstRunImport:{stored:''},broken:{stored:'{"days":'}};
 const sizes={screenFit:[[320,568],[360,700],[412,915],[740,360]]};
-const screens={summary:"go('day')",food:"go('day','food')",move:"go('day','move')",health:"go('day','health')",weight:"Session.state.savingsFrom='2026-12-20';go('journey')",calendar:"go('journey','calendar')",
+const screens={summary:"go('day')",food:"go('day','food')",move:"go('day','move')",health:"go('day','health')",weight:"go('journey')",savedToday:"Session.state.savingsRange='today';go('journey')",goalsPage:"Goals.add(Session.state,'walk3',Dates.today());Goals.quit(Session.state,'walk3',Dates.today());Goals.add(Session.state,'plan',Dates.today());Goals.quit(Session.state,'monthlyMove',Dates.today());go('journey','goals')",calendar:"go('journey','calendar')",
   awards:"go('journey','awards')",foods:"go('foods')",section:"go('foods','','category:legumes')",settings:"go('settings')",modes:"go('settings','','modes')",data:"go('settings','','data')",profile:"go('settings','','profile')",
-  travel:"Actions.run('setTrip',[1]);go('day')",streak:"Actions.run('streakDetails')",picker:"Actions.run('addFood',[2])",portion:"Actions.run('addFood',[2]);Actions.run('pickFood',['e0'])",quickadd:"Actions.run('quickAdd')",details:"Actions.run('energyDetails',[Dates.today()])",savings:"Actions.run('savingsDetails')",goals:"Actions.run('chooseGoals')"};
+  travel:"Actions.run('setTrip',[1]);go('day')",streak:"Actions.run('streakDetails')",picker:"Actions.run('addFood',[2])",portion:"Actions.run('addFood',[2]);Actions.run('pickFood',['e0'])",quickadd:"Actions.run('quickAdd')",details:"Actions.run('energyDetails',[Dates.today()])",savings:"Actions.run('savingsDetails')",addGoal:"Actions.run('addGoal',['daily'])"};
 const helpers=fs.readFileSync(path.join(__dirname,'browser-page.js'),'utf8');
 
 (async()=>{

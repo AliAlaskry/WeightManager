@@ -32,7 +32,7 @@ const FoodLog=(()=>{
     const name=mealName();
     if(!query.trim()){const list=usual(name);return list.length?html`<h3>المعتاد</h3>${list.map(row)}`:html`<h3>اختيارات شائعة</h3>${['e0','f12','f13','e24','f8','f15','f23','f27'].map(id=>state().foods.find(f=>f.id===id)).filter(Boolean).map(row)}`}
     const found=search(query);
-    return found.length?found.slice(0,40).map(row):html`${Ui.empty('لا يوجد صنف بهذا الاسم.')}${Ui.button('+ أضفه للمكتبة',Actions.tap('editFood',''),'soft wide')}`;
+    return found.length?found.slice(0,40).map(row):html`${Ui.empty('لا يوجد صنف بهذا الاسم.')}${Ui.button('+ أضف «'+query.trim()+'» وسجّله',Actions.tap('addMissingFood',query.trim()),'soft wide')}`;
   }
   const meals=()=>Session.state.days[date()]?.meals.length?Session.state.days[date()].meals:Migrations.blankDay().meals;
   const mealName=()=>meals()[target.meal]?.name||'';
@@ -94,7 +94,7 @@ const FoodLog=(()=>{
       Changes.day(date(),d=>{editable(d)[meal].items=source.items.map(i=>({...structuredClone(i),at:Portions.stamp(date())}))},'تم تكرار '+name)},
     newMeal:()=>mealForm('وجبة جديدة','','saveMeal',-1),renameMeal:j=>mealForm('اسم الوجبة',Session.state.days[date()].meals[j].name,'saveMeal',j),
     saveMeal:(j,data)=>Changes.day(date(),d=>{if(j<0)editable(d).push({name:data.name.trim(),items:[]});else d.meals[j].name=data.name.trim()},'تم الحفظ'),
-    deleteMeal(j){Router.view.detail=null;Changes.day(date(),d=>{d.meals.splice(j,1)},'تم حذف الوجبة')},
+    deleteMeal(j){Router.leave();Changes.day(date(),d=>{d.meals.splice(j,1)},'تم حذف الوجبة')},
     clearFood:()=>confirmDelete('حذف كل أكل هذا اليوم؟ يمكنك التراجع مباشرة بعدها.','clearFoodNow'),
     clearFoodNow:()=>Changes.day(date(),d=>{for(const m of d.meals)m.items=[]},'تم حذف الأكل')
   });

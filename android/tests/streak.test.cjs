@@ -72,7 +72,7 @@ test('automatic goals are granted from the log and withdrawn with it',()=>{
   app.run("Session.day(Dates.today()).water=1;Session.commit()");assert.ok(!has('water'));assert.equal(xp(),base);
 });
 test('undoing a manual goal takes its XP back',()=>{
-  const app=journal([1900]),base=streak(app).todayXp;
+  const app=journal([1900]),base=streak(app).todayXp;app.run("Goals.add(Session.state,'plan',Dates.today())");
   app.run("Goals.toggle(Session.state,'plan',Dates.today());Session.commit()");assert.equal(streak(app).todayXp,base+5);
   app.run("Goals.toggle(Session.state,'plan',Dates.today());Session.commit()");assert.equal(streak(app).todayXp,base);
 });

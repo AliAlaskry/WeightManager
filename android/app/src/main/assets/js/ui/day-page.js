@@ -26,9 +26,13 @@ const DayPage=(()=>{
         <p><small>أكلت</small><b>${Numbers.whole(e.eaten)}</b></p><p><small>هدفك اليوم</small><b>${Numbers.whole(e.target)}</b></p>
         <p><small>حرق الحركة</small><b>${Numbers.whole(e.exercise)}</b></p></div></div>
         <div class="between"><small>البروتين</small><small>${Numbers.whole(e.protein)} من ${Numbers.whole(e.proteinTarget)} جم</small></div>${Ui.bar(e.protein/e.proteinTarget)}
-        ${travel(k)}${Ui.button('تفاصيل الحساب',Actions.tap('energyDetails',k),'quiet small')}</section>
+        ${travel(k)}${today?SavingsView.todayLine():''}${Ui.button('تفاصيل الحساب',Actions.tap('energyDetails',k),'quiet small')}</section>
       ${next?html`<section class="card coach"><div class="grow"><b>${next.title}</b><small>${next.text}</small></div>${Ui.button(next.action,Actions.tap('route',next.route),'small')}</section>`:''}
-      <section class="card goals">${GoalView.list('daily',k)}</section>`;
+      ${goals(k,today)}`;
+  }
+  function goals(k,today){
+    const rows=GoalView.list('daily',k);
+    return rows.length||today?html`<section class="card goals">${rows}${today?GoalView.addButton('daily','quiet small'):''}</section>`:'';
   }
   function energyDetails(k){
     const e=Journal.energy(state(),k),line=(label,value,strong)=>html`<p class="between ${strong?'strong':''}"><span>${label}</span><b dir="ltr">${value}</b></p>`;
@@ -75,16 +79,21 @@ const DayPage=(()=>{
         ${Ui.menu([['تعديل','openMove',[i]],['حذف','removeMove',[i],true]])}</div>`}):Ui.empty('لم تسجل حركة في هذا اليوم.')}</section>`;
   }
   function health(k){
-    const day=dayOf(k),goal=state().settings.waterGoal||2,water=Numbers.parse(day.water),sleep=Numbers.parse(day.sleep);
-    const last=field=>{const r=Journal.readings(state(),field).filter(x=>x.date<=k).at(-1);return r?r.weight:Numbers.parse(state().settings[field])};
-    const measure=(field,label,unit,name)=>{const now=Numbers.parse(day[field]),value=now||last(field);
-      return html`<button type="button" class="card measure" ${Actions.tap('openMeasure',field)}>${icon(name)}<span class="grow"><b>${label}</b><small>${now?'سُجل في هذا اليوم':'آخر قيمة'}</small></span>
-        <b>${value?Numbers.decimal(value)+' '+unit:'—'}</b></button>`};
-    return html`<h1>الصحة</h1><section class="card"><div class="between"><b class="row">${icon('water')} الماء</b><button type="button" class="plain" ${Actions.tap('openWater')}><b>${Numbers.quantity(water)}</b> / ${Numbers.quantity(goal)} لتر</button></div>
-        ${Ui.bar(water/goal,'blue')}<div class="row end"><button type="button" class="soft small" ${new Markup(water?'':'disabled')} ${Actions.tap('addWater',-0.25)}>− كوب</button>${Ui.button('+ كوب',Actions.tap('addWater',0.25),'small')}</div></section>
-      <section class="card"><div class="between"><b class="row">${icon('sleep')} النوم</b><b>${sleep?Numbers.quantity(sleep)+' ساعة':'—'}</b></div>
+    const day=dayOf(k),goal=Goals.isActive(state(),'water',k)?Goals.waterLitres:0,water=Numbers.parse(day.water),sleep=Numbers.parse(day.sleep);
+    return html`<h1>الصحة</h1><section class="card"><div class="between"><b class="row">${icon('water')} الماء</b><button type="button" class="plain" ${Actions.tap('openWater')}><b>${Numbers.quantity(water)}</b>${goal?' من '+goal:''} لتر</button></div>
+        ${goal?Ui.bar(water/goal,'blue'):''}<div class="row end"><button type="button" class="soft small" ${new Markup(water?'':'disabled')} ${Actions.tap('addWater',-0.25)}>− كوب</button>${Ui.button('+ كوب',Actions.tap('addWater',0.25),'small')}</div></section>
+      <section class="card"><div class="between"><b class="row">${icon('sleep')} النوم</b><b>${sleep?Numbers.quantity(sleep)+(sleep>=3&&sleep<=10?' ساعات':' ساعة'):'—'}</b></div>
         <div class="quickRow">${[6,7,8,9].map(h=>html`<button type="button" class="${sleep===h?'':'soft'}" ${Actions.tap('setSleep',h)}>${h}</button>`)}<button type="button" class="soft" ${Actions.tap('openSleep')}>…</button></div></section>
-      ${measure('weight','الوزن','كجم','weight')}${measure('waist','الخصر','سم','health')}`;
+      ${measure(k,'weight','الوزن','وزن','كجم','weight')}${measure(k,'waist','الخصر','الخصر','سم','health')}`;
+  }
+  /** The last value for information, and a button to record a new one: recording is a daily act, not a correction. */
+  function measure(k,field,label,noun,unit,name){
+    const now=Numbers.parse(dayOf(k)[field]),last=Journal.readings(state(),field).filter(r=>r.date<=k).at(-1);
+    const value=now||last?.weight||Numbers.parse(state().settings[field]),ago=last?Dates.between(last.date,k):0;
+    const when=now?'مسجل '+Dates.label(k):last?'آخر مرة '+(ago===1?'قبل يوم':'قبل '+StreakView.days(ago)):value?'قيمة البداية':'لم تسجله بعد';
+    const day=k===Dates.today()?'اليوم':'هذا اليوم';
+    return html`<section class="card measure">${icon(name)}<div class="grow"><b>${label}${value?html` · ${Numbers.decimal(value)} ${unit}`:''}</b><small>${when}</small></div>
+      ${Ui.button(now?'تعديل':'سجّل '+noun+' '+day,Actions.tap('openMeasure',field),'small '+(now?'soft':''))}</section>`;
   }
   const views={summary,food,move,health};
   function page(view){
@@ -94,9 +103,9 @@ const DayPage=(()=>{
   function turn(step){
     const next=Dates.shift(Router.view.date,step);
     if(next>Dates.today())return false;
-    Swipe.turn(document.querySelector('#view'),step,()=>{Router.view.detail=null;Router.setDate(next)});return true;
+    Swipe.turn(document.querySelector('#view'),step,()=>{if(Router.view.detail)Router.leave();Router.setDate(next)});return true;
   }
-  Router.register('day',{sections:[['summary','الملخص','summary'],['food','الأكل','food'],['move','الحركة','move'],['health','الصحة','health']],render:page,swipe:turn});
+  Router.register('day',{live:view=>view.section==='summary'&&view.date===Dates.today(),sections:[['summary','الملخص','summary'],['food','الأكل','food'],['move','الحركة','move'],['health','الصحة','health']],render:page,swipe:turn});
   Actions.register({turnDay:turn,energyDetails,
     setTravel:level=>Changes.day(Router.view.date,d=>{d.travel=level},'تم تحديث حركة السفر')});
   return {backTitle};

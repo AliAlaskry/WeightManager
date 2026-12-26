@@ -2,22 +2,27 @@
 const SettingsPage=(()=>{
   const state=()=>Session.state,open=list=>list.find(p=>!p.end);
   const entries=[['profile','بياناتي وهدفي','العمر والطول والوزن المستهدف'],['modes','وضع المرض والسفر','إيقاف الستريك أو حساب حركة السفر'],
-    ['goals','أهداف XP','اختر ما يناسبك'],['reminder','التذكير اليومي','اختياري'],['widget','الودجت','سجّل من الشاشة الرئيسية'],['data','بياناتي ونسخي','نسخ احتياطي وإعادة حساب']];
+    ['reminder','التذكير اليومي','اختياري'],['widget','الودجت','سجّل من الشاشة الرئيسية'],['data','بياناتي ونسخي','نسخ احتياطي وإعادة حساب']];
 
+  function currentWeight(){
+    const today=Numbers.parse(state().days[Dates.today()]?.weight);
+    return html`<section class="card"><div class="between"><div><small>وزنك الآن</small><b class="big">${Numbers.decimal(Journal.weightAt(state(),Dates.today()))} كجم</b></div>${Ui.button(today?'تعديل وزن اليوم':'سجّل وزن اليوم',Actions.tap('route','weight'),'small '+(today?'soft':''))}</div></section>`;
+  }
   function profileForm(setup){
     const s=state().settings;
-    return html`<form class="card" ${Actions.submit('saveProfile')}><div class="grid">${Fields.number('age','العمر',s.age,{min:18,max:100,required:true})}
+    return html`${setup?'':currentWeight()}<form class="card" ${Actions.submit('saveProfile')}><div class="grid">${Fields.number('age','العمر',s.age,{min:18,max:100,required:true})}
       ${Fields.select('sex','الجنس',[['','اختر'],['male','ذكر'],['female','أنثى']],s.sex)}${Fields.number('height','الطول (سم)',s.height,{min:100,max:230,step:0.5,required:true})}
-      ${Fields.number('weight','وزن البداية (كجم)',s.weight,{min:30,max:350,step:0.1,required:true})}${Fields.number('target','الوزن المستهدف',s.target,{min:30,max:350,step:0.1,placeholder:'اختياري'})}
-      ${Fields.number('rate','النزول أسبوعياً (كجم)',s.rate||0.3,{min:0.1,max:0.75,step:0.05,required:true})}${Fields.number('waterGoal','هدف الماء (لتر)',s.waterGoal||2,{min:0.5,max:6,step:0.25,required:true})}</div>
+      ${setup?Fields.number('weight','وزنك الآن (كجم)',s.weight,{min:30,max:350,step:0.1,required:true}):''}${Fields.number('target','الوزن المستهدف',s.target,{min:30,max:350,step:0.1,placeholder:'اختياري'})}
+      ${Fields.number('rate','النزول أسبوعياً (كجم)',s.rate||0.3,{min:0.1,max:0.75,step:0.05,required:true})}</div>
       <button>${setup?'ابدأ رحلتك':'حفظ'}</button></form>`;
   }
   function saveProfile(data){
     if(!data.sex){Overlay.notice('اختر الجنس لإكمال التقدير');return}
-    const next={};for(const key of ['age','height','weight','target','rate','waterGoal'])next[key]=data[key]===''?null:Numbers.parse(data[key]);
-    if(next.rate>Body.maxRate(next.weight)){Overlay.notice('أقصى معدل آمن لوزنك '+Body.maxRate(next.weight).toFixed(2)+' كجم');return}
-    const first=!Session.configured();
-    if(Changes.document(s=>Object.assign(s.settings,next,{sex:data.sex}),first?'أهلاً بك! سجّل أول وجبة':'تم الحفظ')&&first)Router.go('day');
+    const next={};for(const key of ['age','height','weight','target','rate'])if(key in data)next[key]=data[key]===''?null:Numbers.parse(data[key]);
+    const first=!Session.configured(),fastest=Body.maxRate(next.weight||Journal.weightAt(state(),Dates.today()));
+    if(next.rate>fastest){Overlay.notice('أقصى معدل آمن لوزنك '+fastest.toFixed(2)+' كجم');return}
+    if(!Changes.document(s=>Object.assign(s.settings,next,{sex:data.sex}),first?'أهلاً بك! سجّل أول وجبة':'تم الحفظ'))return;
+    if(first)Router.go('day');else Router.leave();
   }
   function modes(){
     const sick=open(state().streakPauses),trip=open(state().travelPeriods);
@@ -27,25 +32,27 @@ const SettingsPage=(()=>{
         ${Journal.travelLevels.map((l,i)=>{const bmr=Journal.planFor(state(),Dates.today()).bmr;return html`<button type="button" class="${trip?.level===i?'':'soft'} wide between" ${Actions.tap('setTrip',i)}><span>${l.label}</span><b dir="ltr">+${Numbers.whole(Math.round(bmr*l.share/10)*10)}</b></button>`})}
         ${trip?Ui.button('إنهاء السفر',Actions.tap('endTrip'),'quiet wide'):html`<small>اختر مستوى اليوم لتفعيله، ويمكنك تغييره كل يوم.</small>`}</section>`;
   }
+  /** A mode is set in one press, so its screen closes with it. */
+  const changeMode=(edit,message)=>{if(Changes.document(edit,message))Router.leave()};
   function closePeriod(list){const p=open(list),today=Dates.today();if(!p)return;if(p.start>=today)list.splice(list.indexOf(p),1);else p.end=today}
   function reminder(){
     const r=Device.reminder(),time=String(r.hour).padStart(2,'0')+':'+String(r.minute).padStart(2,'0');
     return html`<form class="card" ${Actions.submit('saveReminder')}><label class="check"><input type="checkbox" name="enabled" ${new Markup(r.enabled?'checked':'')}><span>ذكّرني إذا لم أسجل يومي</span></label>
       <label>الوقت التقريبي<input type="time" name="time" value="${time}" required></label><p class="muted">Android قد يؤخره لتوفير البطارية.</p><button>حفظ</button></form>`;
   }
-  const widget=()=>html`<section class="card"><p>سجّل الأكل والماء والمشي والوزن من الشاشة الرئيسية في نافذة صغيرة، دون فتح التطبيق.</p>${Ui.button('إضافة الودجت',Actions.tap('pinWidget'))}</section>`;
+  const widget=()=>html`<section class="card"><p>كوب الماء والمشي يتسجلان بضغطة واحدة من الشاشة الرئيسية، والأكل والوزن في نافذة صغيرة. كبّر الودجت لترى تفاصيل أكثر.</p>${Ui.button('إضافة الودجت',Actions.tap('pinWidget'))}</section>`;
   const slotName={'before-update':'قبل التحديث','before-recalculation':'قبل إعادة الحساب','before-restore':'قبل الاستعادة'};
   function backups(){
     return Device.backups().map(b=>html`<div class="item"><span class="grow"><b>${slotName[b.slot]||'نسخة يومية'}</b><small>${new Date(b.at).toLocaleString('ar-EG-u-nu-latn',{day:'numeric',month:'long',hour:'numeric',minute:'2-digit'})}</small></span>${Ui.button('استعادة',Actions.tap('restore',b.slot),'soft small')}</div>`);
   }
   function data(){
     return html`<section class="card"><h3>نسخة احتياطية</h3><div class="row">${Ui.button('تصدير',Actions.tap('exportData'),'soft')}${Ui.button('استيراد',Actions.tap('importData'),'soft')}${Ui.button('النسخ المحلية',Actions.tap('open','backups'),'quiet')}</div></section>
-      <section class="card"><h3>إعادة حساب كل شيء</h3><p class="muted">استخدمها فقط إذا شككت في رقم. تعيد حساب الستريك والدروع وXP والرصيد والتوفير من سجلك، ولا تغيّر ما أدخلته.</p>${Ui.button('راجع الفرق أولاً',Actions.tap('recalculate'),'soft')}</section>`;
+      <section class="card"><h3>إعادة حساب كل شيء</h3><p class="muted">استخدمها فقط إذا شككت في رقم. تعيد حساب الستريك والدروع والنقاط والرصيد والتوفير من سجلك، ولا تغيّر ما أدخلته.</p>${Ui.button('راجع الفرق أولاً',Actions.tap('recalculate'),'soft')}</section>`;
   }
   let pending=null;
   function recalculate(){
     pending=Session.recalculation();
-    const {before,after}=pending,rows=[['count','الستريك'],['best','أفضل سلسلة'],['shields','الدروع'],['balance','الرصيد'],['xp','كل XP'],['saved','التوفير منذ آخر وزن']];
+    const {before,after}=pending,rows=[['count','الستريك'],['best','أفضل سلسلة'],['shields','الدروع'],['balance','الرصيد'],['xp','نقاطك'],['saved','التوفير منذ آخر وزن']];
     const same=rows.every(([key])=>before[key]===after[key]);
     Overlay.sheet('نتيجة إعادة الحساب',html`${rows.map(([key,label])=>html`<p class="between ${before[key]!==after[key]?'strong':''}"><span>${label}</span><bdi dir="ltr">${Numbers.whole(before[key])}${before[key]!==after[key]?' → '+Numbers.whole(after[key]):' ✓'}</bdi></p>`)}
       <p class="muted">${same?'كل الأرقام سليمة، ولا يوجد ما يحتاج تغييراً.':'سنحفظ نسخة احتياطية قبل التطبيق، ويمكنك الرجوع إليها.'}</p>
@@ -63,8 +70,7 @@ const SettingsPage=(()=>{
     if(!Migrations.acceptable(imported)){imported=null;Overlay.notice('ملف النسخة غير صالح');return}
     Overlay.confirm('استيراد نسخة','ستستبدل بياناتك الحالية بنسخة فيها '+Object.keys(imported.days).length+' يوماً.','استبدال',Actions.tap('applyImport'));
   }
-  const goals=()=>html`<section class="card goals">${['daily','weekly','monthly'].map(p=>html`<h3>${Goals.periodLabels[p]}</h3>${GoalView.list(p,Dates.today())}`)}</section>${Ui.button('تغيير الأهداف',Actions.tap('chooseGoals'),'wide')}`;
-  const details={profile:()=>profileForm(false),modes,goals,reminder,widget,data,backups:()=>html`<section class="card list">${backups().length?backups():Ui.empty('لا توجد نسخ محلية بعد.')}</section>`};
+  const details={profile:()=>profileForm(false),modes,reminder,widget,data,backups:()=>html`<section class="card list">${backups().length?backups():Ui.empty('لا توجد نسخ محلية بعد.')}</section>`};
   Router.register('settings',{render(view){
     const title=[...entries,['backups','النسخ المحلية']].find(([id])=>id===view.detail)?.[1];
     if(title)return html`${DayPage.backTitle(title)}${details[view.detail]()}`;
@@ -76,10 +82,10 @@ const SettingsPage=(()=>{
     ${Session.problem?Ui.button('حفظ الملف الحالي كما هو',Actions.tap('exportProblem'),'quiet wide'):''}${Ui.button('إعادة المحاولة',Actions.tap('retryLoad'),'quiet wide')}`});
   Actions.register({saveProfile,recalculate,restore,
     applyRecalculation(){const ok=pending?.apply();pending=null;Overlay.close();Router.draw();Overlay.notice(ok?'تمت إعادة الحساب':'تعذر الحفظ، ولم يتغير شيء')},
-    toggleSick:()=>Changes.document(s=>{if(open(s.streakPauses))closePeriod(s.streakPauses);else s.streakPauses.push({start:Dates.today(),end:null})},open(state().streakPauses)?'حمد الله على السلامة':'سلامتك، سلسلتك محفوظة'),
-    setTrip:level=>Changes.document(s=>{const today=Dates.today(),p=open(s.travelPeriods);
+    toggleSick:()=>changeMode(s=>{if(open(s.streakPauses))closePeriod(s.streakPauses);else s.streakPauses.push({start:Dates.today(),end:null})},open(state().streakPauses)?'حمد الله على السلامة':'سلامتك، سلسلتك محفوظة'),
+    setTrip:level=>changeMode(s=>{const today=Dates.today(),p=open(s.travelPeriods);
       if(p?.level!==level){closePeriod(s.travelPeriods);s.travelPeriods.push({start:today,end:null,level})}if(s.days[today])delete s.days[today].travel},'رحلة سعيدة ✈️'),
-    endTrip:()=>Changes.document(s=>{closePeriod(s.travelPeriods);if(s.days[Dates.today()])delete s.days[Dates.today()].travel},'حمد الله على السلامة'),
+    endTrip:()=>changeMode(s=>{closePeriod(s.travelPeriods);if(s.days[Dates.today()])delete s.days[Dates.today()].travel},'حمد الله على السلامة'),
     saveReminder(data){const [h,m]=data.time.split(':').map(Number);Device.setReminder('enabled' in data,h,m)},
     pinWidget(){if(!Device.pinWidget())Overlay.notice('اضغط مطولاً على الشاشة الرئيسية واختر الودجت')},
     exportData:()=>Device.exportJson(JSON.stringify(state())),exportProblem:()=>Device.exportJson(Session.problem),importData:()=>Device.importJson(),

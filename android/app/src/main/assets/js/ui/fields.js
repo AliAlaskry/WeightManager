@@ -32,6 +32,10 @@ const Fields=(()=>{
     const bad=[...form.querySelectorAll('input[data-number],input[data-required]')].filter(i=>!i.closest('[hidden]')&&!validate(i));
     bad[0]?.focus();return !bad.length;
   }
-  const listen=root=>root.addEventListener('input',e=>{if(e.target.matches('input[data-number],input[type=text]'))validate(e.target)},true);
+  function listen(root){
+    root.addEventListener('input',e=>{if(e.target.matches('input[data-number],input[type=text]'))validate(e.target)},true);
+    // A number is usually replaced, not extended.
+    root.addEventListener('focusin',e=>{const el=e.target;if(el.matches('input[data-number]'))setTimeout(()=>{if(document.activeElement===el)el.select()},0)});
+  }
   return {number,text,select,validate,check,listen};
 })();

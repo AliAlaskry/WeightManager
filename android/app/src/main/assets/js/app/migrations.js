@@ -1,6 +1,6 @@
 // Turns any earlier document into the current shape without touching what the user recorded.
 const Migrations=(()=>{
-  const current=3,uncategorized='uncategorized';
+  const current=4,uncategorized='uncategorized';
   const previousCategoryNames={grains:'خبز وحبوب',protein:'لحوم وبيض وأسماك',vegetables:'خضروات',dairy:'ألبان',
     sweets:'حلويات وتسالي',fats:'دهون وإضافات',mixed:'أطباق منزلية'};
   const list=(owner,key)=>{if(!Array.isArray(owner[key]))owner[key]=[];return owner[key]};
@@ -8,18 +8,18 @@ const Migrations=(()=>{
   const blankDay=()=>({meals:['الفطار','الغداء','العشاء','سناك'].map(name=>({name,items:[]})),activities:[],weight:'',waist:'',water:'',sleep:''});
   function fresh(){
     return {version:2,schema:current,settings:{},foods:Catalogue.foods(),days:{},categories:Catalogue.categories.map(([id,name])=>({id,name})),
-      challengeClaims:[],selectedChallenges:[...Goals.defaults],streakPauses:[],travelPeriods:[],goalsSince:Dates.today()};
+      challengeClaims:[],goals:Goals.started(Goals.defaults,Dates.today()),streakPauses:[],travelPeriods:[],goalsSince:Dates.today()};
   }
   /** Structure check for stored and imported documents. */
   function acceptable(x){
     const record=v=>!!v&&typeof v==='object'&&!Array.isArray(v),records=v=>Array.isArray(v)&&v.every(record);
-    return record(x)&&record(x.settings)&&records(x.foods)&&record(x.days)&&(!(x.schema>=current)||records(x.categories))&&
+    return record(x)&&record(x.settings)&&records(x.foods)&&record(x.days)&&(!(x.schema>=3)||records(x.categories))&&(!(x.schema>=4)||records(x.goals)&&x.goals.every(g=>Dates.valid(g.start)&&(!g.quit||Dates.valid(g.quit))))&&
       x.foods.every(f=>typeof f.id==='string'&&typeof f.name==='string'&&Number.isFinite(f.cal)&&Number.isFinite(f.p))&&
       Object.values(x.days).every(d=>record(d)&&records(d.meals)&&d.meals.every(m=>records(m.items))&&records(d.activities));
   }
   function normalizeSettings(s){
     if(!s.weight&&s.start)s.weight=s.start;
-    for(const key of ['age','weight','height','target','rate','waist','waterGoal'])
+    for(const key of ['age','weight','height','target','rate','waist'])
       if(s[key]!=null&&s[key]!=='')s[key]=Numbers.parse(s[key]);
     s.rate=s.rate||0.3;s.sex=s.sex||null;
   }
@@ -56,7 +56,7 @@ const Migrations=(()=>{
     for(const f of bundled.values())
       if(!legacy.has(f.id)&&!ids.has(f.id))state.foods.push({...f,category:present.has(f.category)?f.category:uncategorized});
   }
-  /** Credits stored on days by the first XP version. */
+  /** Credits stored on days by the first points version. */
   function convertHabitChecks(state){
     if(state.challengeSchema===1)return;
     for(const [date,d] of Object.entries(state.days))for(const [id,c] of Object.entries(d.habitChecks||{})){
@@ -87,19 +87,34 @@ const Migrations=(()=>{
       if(plan)d.plan=d.energyClose?.baseTarget?{...plan,calories:d.energyClose.baseTarget}:plan;
     }
   }
+  /** Goals chosen before 2.11, limited to three a day as that version did. */
   function selectGoals(state){
     const known=new Set(Goals.catalogue.map(g=>g.id)),chosen=(state.selectedChallenges||[]).filter(id=>known.has(id));
     const daily=Goals.catalogue.filter(g=>g.period==='daily').map(g=>g.id);
     const mine=chosen.filter(id=>daily.includes(id)),preferred=Goals.defaults.filter(id=>daily.includes(id)&&!mine.includes(id));
-    state.selectedChallenges=[...[...mine,...preferred].slice(0,Goals.maxDaily),...Goals.defaults.filter(id=>!daily.includes(id))];
+    state.selectedChallenges=[...[...mine,...preferred].slice(0,3),...Goals.defaults.filter(id=>!daily.includes(id))];
   }
-  function upgrade(input){
-    const state=structuredClone(input);
-    for(const key of ['challengeClaims','streakPauses','travelPeriods','selectedChallenges'])list(state,key);
-    if(state.schema>=current)return state;
+  /** 2.10 and earlier. */
+  function toSchema3(state){
     normalizeSettings(state.settings);freezeItems(state);upgradeLibrary(state);convertHabitChecks(state);
     freezePlans(state);state.legacyRecord=legacyRecord(state);selectGoals(state);
-    state.goalsSince=Dates.today();state.version=2;state.schema=current;
+    state.goalsSince=Dates.today();state.version=2;
+  }
+  /** 2.11: a plain selection becomes goals with a start, and the water target becomes one fixed figure. */
+  function toSchema4(state){
+    state.goals=Goals.started(state.selectedChallenges,state.goalsSince||Dates.today());
+    // Points earned with a personal target below the fixed one are the user's to keep.
+    if(state.settings.waterGoal&&Numbers.parse(state.settings.waterGoal)<Goals.waterLitres)
+      for(const c of state.challengeClaims)if(c.id==='water')delete c.auto;
+    delete state.selectedChallenges;delete state.settings.waterGoal;delete state.savingsFrom;
+  }
+  function upgrade(input){
+    const state=structuredClone(input),from=state.schema||0;
+    for(const key of ['challengeClaims','streakPauses','travelPeriods'])list(state,key);
+    if(from<4)list(state,'selectedChallenges');
+    if(from<3)toSchema3(state);
+    if(from<4)toSchema4(state);
+    state.schema=Math.max(from,current);
     return state;
   }
   return {uncategorized,blankDay,fresh,acceptable,upgrade,needed:state=>!(state.schema>=current)};

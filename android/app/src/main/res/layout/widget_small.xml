@@ -1,0 +1,18 @@
+<!-- One row: what is left, and the three most used entries. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/WidgetRoot" android:id="@android:id/background" android:orientation="horizontal" android:gravity="center_vertical"
+    android:paddingStart="16dp" android:paddingEnd="12dp" android:paddingTop="6dp" android:paddingBottom="6dp">
+    <LinearLayout android:id="@+id/widget_header" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center_vertical" android:contentDescription="@string/widget_open">
+        <TextView style="@style/WidgetText" android:id="@+id/widget_remaining" android:textSize="22sp" android:textStyle="bold"/>
+        <TextView style="@style/WidgetText.Muted" android:id="@+id/widget_remaining_label" android:layout_marginTop="2dp"/>
+    </LinearLayout>
+    <LinearLayout style="@style/WidgetTile.Small" android:id="@+id/widget_food" android:contentDescription="@string/widget_food" android:background="@drawable/widget_tile_main">
+        <ImageView style="@style/WidgetIcon" android:src="@drawable/widget_ic_food" android:contentDescription="@null"/>
+    </LinearLayout>
+    <LinearLayout style="@style/WidgetTile.Small" android:id="@+id/widget_water" android:contentDescription="@string/widget_water">
+        <ImageView style="@style/WidgetIcon" android:src="@drawable/widget_ic_water" android:contentDescription="@null"/>
+    </LinearLayout>
+    <LinearLayout style="@style/WidgetTile.Small" android:id="@+id/widget_walk" android:contentDescription="@string/widget_walk">
+        <ImageView style="@style/WidgetIcon" android:src="@drawable/widget_ic_walk" android:contentDescription="@null"/>
+    </LinearLayout>
+</LinearLayout>

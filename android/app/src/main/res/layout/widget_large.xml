@@ -1,0 +1,53 @@
+<!-- Adds the day's figures and the less frequent entries. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/WidgetRoot" android:id="@android:id/background" android:orientation="vertical" android:padding="12dp">
+    <LinearLayout android:id="@+id/widget_header" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical"
+        android:paddingStart="4dp" android:paddingEnd="4dp" android:contentDescription="@string/widget_open">
+    <FrameLayout android:layout_width="100dp" android:layout_height="100dp">
+        <ProgressBar style="@style/WidgetRing" android:id="@+id/widget_ring" android:progressDrawable="@drawable/widget_ring"/>
+        <ProgressBar style="@style/WidgetRing" android:id="@+id/widget_ring_over" android:progressDrawable="@drawable/widget_ring_over" android:visibility="gone"/>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center">
+            <TextView style="@style/WidgetText" android:id="@+id/widget_remaining" android:textSize="24sp" android:textStyle="bold" android:text=""/>
+            <TextView style="@style/WidgetText.Muted" android:id="@+id/widget_remaining_label" android:layout_marginTop="2dp" android:textSize="11sp" android:text=""/>
+        </LinearLayout>
+    </FrameLayout>
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:layout_marginStart="12dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+            <ImageView style="@style/WidgetIcon" android:id="@+id/widget_flame" android:src="@drawable/widget_ic_flame" android:contentDescription="@null"/>
+            <TextView style="@style/WidgetText" android:id="@+id/widget_streak" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="4dp" android:textSize="18sp" android:textStyle="bold" android:text=""/>
+            <ImageView android:id="@+id/widget_shield" android:layout_width="18dp" android:layout_height="18dp" android:src="@drawable/widget_ic_shield" android:contentDescription="@null" android:visibility="gone"/>
+            <TextView style="@style/WidgetText.Muted" android:id="@+id/widget_shields" android:layout_marginStart="2dp" android:textStyle="bold"/>
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="horizontal" android:gravity="center_vertical">
+            <TextView style="@style/WidgetText.Muted" android:id="@+id/widget_status" android:layout_width="0dp" android:layout_weight="1" android:maxLines="2" android:textSize="13sp" android:text=""/>
+            <TextView style="@style/WidgetText" android:id="@+id/widget_undo" android:minHeight="36dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:gravity="center"
+                android:background="@drawable/widget_tile" android:textColor="@color/widget_on_tile" android:textSize="13sp" android:textStyle="bold" android:text="@string/widget_undo" android:visibility="gone"/>
+        </LinearLayout>
+    </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:layout_marginBottom="8dp" android:orientation="horizontal">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
+            <TextView style="@style/WidgetText" android:id="@+id/widget_drunk_value" android:textStyle="bold"/>
+            <TextView style="@style/WidgetText.Muted" android:layout_marginTop="2dp" android:text="ماء"/>
+        </LinearLayout>
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
+            <TextView style="@style/WidgetText" android:id="@+id/widget_minutes_value" android:textStyle="bold"/>
+            <TextView style="@style/WidgetText.Muted" android:layout_marginTop="2dp" android:text="حركة"/>
+        </LinearLayout>
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
+            <TextView style="@style/WidgetText" android:id="@+id/widget_goals_value" android:textStyle="bold"/>
+            <TextView style="@style/WidgetText.Muted" android:layout_marginTop="2dp" android:text="أهداف اليوم"/>
+        </LinearLayout>
+    </LinearLayout>
+    <include layout="@layout/widget_actions" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+    <LinearLayout android:id="@+id/widget_more" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="horizontal">
+    <LinearLayout style="@style/WidgetTile" android:id="@+id/widget_move" android:contentDescription="@string/widget_move">
+        <ImageView style="@style/WidgetIcon" android:src="@drawable/widget_ic_move" android:contentDescription="@null"/>
+        <TextView style="@style/WidgetText.Label" android:id="@+id/widget_move_label" android:text="@string/widget_move"/>
+    </LinearLayout>
+    <LinearLayout style="@style/WidgetTile" android:id="@+id/widget_sleep" android:contentDescription="@string/widget_sleep">
+        <ImageView style="@style/WidgetIcon" android:src="@drawable/widget_ic_sleep" android:contentDescription="@null"/>
+        <TextView style="@style/WidgetText.Label" android:id="@+id/widget_sleep_label" android:text="@string/widget_sleep"/>
+    </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

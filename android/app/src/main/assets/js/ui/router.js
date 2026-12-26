@@ -1,8 +1,10 @@
 // Which screen is open. Screens register themselves; the router knows nothing about their content.
 const Router=(()=>{
   const pages=new Map(),view={page:'day',section:'summary',detail:null,date:Dates.today()};
+  /** Screens to return to, newest last. Tabs and the section rail start afresh. */
+  const history=[];
   let lastToday=Dates.today(),quick=false;
-  /** page: {title, sections:[[id,label,icon]], render(view) -> markup, swipe(step) -> bool} */
+  /** page: {sections:[[id,label,icon]], render(view) -> markup, swipe(step) -> bool, live(view) -> bool} */
   const register=(id,page)=>pages.set(id,page);
   const $=s=>document.querySelector(s);
 
@@ -26,21 +28,34 @@ const Router=(()=>{
       ...[['foods','الأطعمة','food'],['settings','الإعدادات','settings']].map(tab)];
   }
   function go(page,section,detail=null){
+    history.length=0;show(page,section,detail);
+  }
+  function show(page,section,detail){
     Overlay.close();view.page=page;view.detail=detail;
     view.section=section||pages.get(page).sections?.[0][0]||'';
     if(page==='day'&&!detail&&!section)view.date=Dates.today();
     draw();$('#page').scrollTop=0;
   }
-  const open=detail=>{view.detail=detail;draw();$('#page').scrollTop=0};
-  const section=id=>{view.section=id;view.detail=null;draw();$('#page').scrollTop=0};
+  const remember=()=>history.push({page:view.page,section:view.section,detail:view.detail,scroll:$('#page').scrollTop});
+  /** Go somewhere for a moment: leaving it returns to this screen. */
+  function visit(page,section,detail=null){remember();show(page,section,detail)}
+  const open=detail=>{remember();view.detail=detail;draw();$('#page').scrollTop=0};
+  const section=id=>{history.length=0;view.section=id;view.detail=null;draw();$('#page').scrollTop=0};
   function setDate(k){
     if(!Dates.valid(k)||k>Dates.today())return false;
     view.date=k;draw();return true;
   }
+  /** Leave the current screen for the one it was opened from. */
+  function leave(){
+    const from=history.pop();
+    if(from){Object.assign(view,{page:from.page,section:from.section,detail:from.detail});draw();$('#page').scrollTop=from.scroll;return true}
+    if(view.detail){view.detail=null;draw();$('#page').scrollTop=0;return true}
+    return false;
+  }
   /** Android back: close the top layer, or report that nothing is left to close. */
   function back(){
     if(Overlay.isOpen()){Overlay.close();return true}
-    if(view.detail){open(null);return true}
+    if(leave())return true;
     if(view.page!=='day'){go('day');return true}
     if(view.section!=='summary'){section('summary');return true}
     if(view.date!==Dates.today()){setDate(Dates.today());return true}
@@ -53,6 +68,8 @@ const Router=(()=>{
     lastToday=now;return true;
   }
   const swipe=step=>pages.get(view.page)?.swipe?.(step,view)||false;
+  /** Screens with figures that move with the clock. */
+  const refreshLive=()=>{if(Session.configured()&&pages.get(view.page).live?.(view))draw()};
   Actions.register({go:page=>go(page),section:id=>section(id),open:detail=>open(detail),back:()=>back(),setDate:(k,input)=>setDate(input?.value||k)});
-  return {register,draw,go,open,section,setDate,back,swipe,followToday,view,set quick(v){quick=v},get quick(){return quick}};
+  return {register,draw,go,visit,leave,open,section,refreshLive,setDate,back,swipe,followToday,view,set quick(v){quick=v},get quick(){return quick}};
 })();

@@ -6,7 +6,7 @@ const old=()=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/state-2.1
 test('first run: empty, usable, and ready after the profile',()=>{
   const app=boot();assert.equal(app.run('Session.load()'),'ready');assert.equal(app.run('Session.configured()'),false);assert.equal(app.run('Session.commit().ok'),true);
   app.run(`Object.assign(Session.state.settings,${profile});Session.commit()`);assert.equal(app.run('Session.configured()'),true);
-  const s=JSON.parse(app.device.stored);assert.equal(s.schema,3);assert.equal(s.foods.length,199);assert.equal(s.widgetSummary.target,2100);
+  const s=JSON.parse(app.device.stored);assert.equal(s.schema,4);assert.equal(s.goals.length,8);assert.equal(s.foods.length,199);assert.equal(s.widgetSummary.target,2100);
 });
 test('a failed save is reported and keeps the entry in memory for a later save',()=>{
   const app=journal([1900]),before=app.device.stored;app.device.fail=true;app.run('Session.day(Dates.today()).water=1');
@@ -19,7 +19,8 @@ test('no update without a safety copy',()=>{
 test('damaged or foreign files are refused without harm',()=>{
   const app=journal([1900]),before=app.device.stored;
   for(const bad of ['null','[]','5','{}','{"settings":{},"foods":[],"days":[]}','{"settings":{},"foods":[null],"days":{}}','{"settings":{},"foods":[],"days":{"2026-01-01":null}}',
-    '{"settings":{},"foods":[{"id":"a","name":"x","cal":"1","p":2}],"days":{}}','{"settings":{},"foods":[],"days":{"2026-01-01":{"meals":[{"items":[null]}],"activities":[]}}}','{"schema":3,"settings":{},"foods":[],"days":{}}']){
+    '{"settings":{},"foods":[{"id":"a","name":"x","cal":"1","p":2}],"days":{}}','{"settings":{},"foods":[],"days":{"2026-01-01":{"meals":[{"items":[null]}],"activities":[]}}}','{"schema":3,"settings":{},"foods":[],"days":{}}',
+    '{"schema":4,"settings":{},"foods":[],"days":{},"categories":[]}','{"schema":4,"settings":{},"foods":[],"days":{},"categories":[],"goals":[{"id":"move"}]}']){
     assert.equal(app.run(`Session.replace(${bad})`),false,bad);assert.equal(app.device.stored,before,bad);
   }
   assert.equal(app.run('Session.streak.count'),1);
@@ -67,6 +68,34 @@ test('widget forecast equals what the app shows on each later day',()=>{
       const s=later.json('Session.streak');assert.deepEqual([entry.streak,entry.shields,entry.repair],[s.count,s.shields,s.repair?.count||0],entry.date)}
   }
 });
+const from211=()=>fs.readFileSync(path.join(__dirname,'fixtures/state-2.11.0.json'),'utf8');
+test('update from 2.11.0: records, points and chosen goals stay, the water target becomes fixed',()=>{
+  const text=from211(),old=JSON.parse(text),now=Object.keys(old.days).sort().at(-1)+'T22:00:00',app=boot({stored:text,now});
+  assert.equal(app.run('Session.load()'),'ready');assert.equal(app.device.backups['before-update'],text);const xp=app.run('Session.streak.totalXp');assert.equal(app.run('Session.commit().ok'),true);
+  const s=JSON.parse(app.device.stored);assert.equal(s.schema,4);assert.deepEqual(s.foods,old.foods);assert.deepEqual(s.categories,old.categories);
+  for(const [k,d] of Object.entries(old.days)){assert.deepEqual(s.days[k].meals,d.meals);assert.deepEqual(s.days[k].activities,d.activities);assert.deepEqual(s.days[k].plan,d.plan);for(const f of ['weight','waist','water','sleep'])assert.equal(s.days[k][f],d[f])}
+  assert.deepEqual(s.goals.map(g=>g.id).sort(),[...old.selectedChallenges].sort());assert.ok(s.goals.every(g=>g.start===old.goalsSince&&g.quit===null));
+  assert.ok(!('waterGoal' in s.settings)&&!('selectedChallenges' in s));assert.ok(xp>=540);
+  for(const c of old.challengeClaims)assert.ok(s.challengeClaims.some(x=>x.id===c.id&&x.period===c.period&&x.xp===c.xp),c.id+c.period);
+  const again=boot({stored:app.device.stored,now});again.run('Session.load();Session.commit()');assert.equal(again.device.stored,app.device.stored,'second start changes nothing');
+});
+test('points earned with a smaller personal water target survive every recalculation',()=>{
+  const old=JSON.parse(from211()),k=Object.keys(old.days).sort().at(-1);old.settings.waterGoal=1.5;old.days[k].water=1.5;old.challengeClaims=[{id:'water',period:'d:'+k,date:k,xp:5,auto:true}];
+  const app=boot({stored:JSON.stringify(old),now:k+'T22:00:00'});app.run('Session.load();Session.commit();Session.recalculation().apply()');assert.ok(app.run("Session.state.challengeClaims.some(c=>c.id==='water')"));
+});
+test('widget taps: taken once into their own day, then cleared with the save',()=>{
+  const app=journal([1900,1900]);app.run("Session.state.goals=Goals.started(['move'],'2026-12-20');Session.commit()");app.tapWidget('water');app.tapWidget('water');app.tapWidget('walk','2026-12-25T21:15:00.000');app.tapWidget('unknown');
+  assert.equal(app.run('Session.reloadIfChanged()'),true);const s=JSON.parse(app.device.stored);assert.equal(s.days['2026-12-26'].water,0.5);
+  const walk=s.days['2026-12-25'].activities[0];assert.deepEqual([walk.type,walk.minutes,walk.distance,walk.at,walk.weight],['walk',10,0.75,'2026-12-25T21:15:00.000',105]);
+  assert.deepEqual(app.device.entries,[]);assert.equal(app.run('Session.reloadIfChanged()'),false);assert.equal(app.run("Session.state.challengeClaims.some(c=>c.id==='move'&&c.date==='2026-12-25')"),true,'goals see it');
+});
+test('widget taps: a failed save keeps them, and they are never added twice',()=>{
+  const app=journal([1900]);app.tapWidget('water');app.device.fail=true;app.run('Session.reloadIfChanged()');assert.equal(app.device.entries.length,1);assert.equal(app.run('Session.day(Dates.today()).water'),0.25);
+  assert.equal(app.run('Session.reloadIfChanged()'),false,'already in memory');app.device.fail=false;app.run('Session.commit()');assert.equal(app.device.entries.length,0);assert.equal(JSON.parse(app.device.stored).days['2026-12-26'].water,0.25);
+  app.tapWidget('water');const later=boot({stored:app.device.stored});later.device.entries=app.device.entries;later.run('Session.load()');assert.equal(JSON.parse(later.device.stored).days['2026-12-26'].water,0.5,'cold start takes them');
+  const fresh=boot();fresh.tapWidget('water');fresh.run('Session.load()');assert.equal(fresh.device.writes,0,'nothing before setup');
+});
+test('widget taps: water stops at its limit',()=>{const app=journal([1900]);app.run('Session.day(Dates.today()).water=14.9;Session.commit()');app.tapWidget('water');app.run('Session.reloadIfChanged()');assert.equal(app.run('Session.day(Dates.today()).water'),15)});
 test('300 random edits: limits hold and totals always equal a full rebuild',()=>{
   let seed=7;const random=n=>(seed=(seed*1103515245+12345)%2147483648)%n;
   const app=journal(Array(20).fill(1900));
@@ -78,10 +107,11 @@ test('300 random edits: limits hold and totals always equal a full rebuild',()=>
     k=>`Session.day('${k}').activities=[{type:'${random(2)?'walk':'home'}',amount:${random(60)},mode:'time',pace:'fast',weight:Journal.weightAt(Session.state,'${k}')}];Session.commit('${k}')`,
     k=>`Session.day('${k}').travel=${random(4)||'undefined'}===3?null:${random(3)};Session.commit('${k}')`,
     k=>`Goals.toggle(Session.state,'plan','${k}');Session.commit('${k}')`,
+    ()=>{const id=['plan','water','move','weeklyMove','weeklyLog','monthlyMove','sleep'][random(7)];return `Goals.${['add','quit','resume'][random(3)]}(Session.state,'${id}',Dates.today());Session.commit()`},
     ()=>`(p=>{if(p)p.end=Dates.today();else Session.state.streakPauses.push({start:Dates.shift(Dates.today(),-${random(4)}),end:null})})(Session.state.streakPauses.find(p=>!p.end));Session.commit()`
   ];
   for(let i=0;i<300;i++){
-    const edit=edits[random(random(6)?7:8)](app.run(`Dates.shift(Dates.today(),-${random(25)})`));app.run(edit);
+    const edit=edits[random(random(6)?8:9)](app.run(`Dates.shift(Dates.today(),-${random(25)})`));app.run(edit);
     const s=app.json('(({count,shields,balance,xp,totalXp,todayXp,best})=>({count,shields,balance,xp,totalXp,todayXp,best}))(Session.streak)');
     assert.ok(s.count>=0&&s.shields>=0&&s.shields<=2&&s.balance>=-500&&s.balance<=1000&&s.xp>=0&&s.xp<=s.totalXp&&s.best.count>=s.count&&s.todayXp>=0,edit+JSON.stringify(s));
     if(i%5===0){const r=app.json('(({before,after})=>({before,after}))(Session.recalculation())');assert.deepEqual(r.after,r.before,'after '+edit)}

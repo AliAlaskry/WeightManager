@@ -1,0 +1,12 @@
+<resources>
+    <color name="widget_surface">#16241E</color>
+    <color name="widget_ink">#EDF6F0</color>
+    <color name="widget_muted">#A9BDB2</color>
+    <color name="widget_track">#33473D</color>
+    <color name="widget_accent">#7ED0A2</color>
+    <color name="widget_on_accent">#0F2119</color>
+    <color name="widget_tile">#25382F</color>
+    <color name="widget_on_tile">#CBE8D6</color>
+    <color name="widget_flame">#F59B4A</color>
+    <color name="widget_over">#EDB45F</color>
+</resources>
