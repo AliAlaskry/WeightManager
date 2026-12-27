@@ -39,7 +39,7 @@ const icons={
   goal:'M12 3a9 9 0 1 0 .1 0M12 8a4 4 0 1 0 .1 0M12 12v.1',
   plus:'M12 5v14M5 12h14',water:'M12 3q7 8 7 12a7 7 0 0 1-14 0q0-4 7-12z',sleep:'M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10z',
   shield:'M12 3l8 3v6q0 6-8 9-8-3-8-9V6z',back:'M9 5l7 7-7 7',forward:'M15 5l-7 7 7 7',search:'M10 4a6 6 0 1 0 .1 0M15 15l5 5',
-  more:'M12 5v.1M12 12v.1M12 19v.1',check:'M5 12l5 5 9-10',bell:'M5 17h14l-2-3V9a5 5 0 0 0-10 0v5zM10 20h4'
+  more:'M12 5v.1M12 12v.1M12 19v.1',check:'M5 12l5 5 9-10',trash:'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5',bell:'M5 17h14l-2-3V9a5 5 0 0 0-10 0v5zM10 20h4'
 };
 const icon=name=>new Markup('<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[name]+'"/></svg>');
 
@@ -47,6 +47,8 @@ const icon=name=>new Markup('<svg class="icon" viewBox="0 0 24 24" aria-hidden="
 const Ui={
   button:(label,action,kind='')=>html`<button type="button" class="${kind}" ${action}>${label}</button>`,
   iconButton:(name,label,action,kind='')=>html`<button type="button" class="round ${kind}" aria-label="${label}" ${action}>${icon(name)}</button>`,
+  /** The second action of a row whose first action is a tap on the row itself. */
+  remove:(label,action)=>html`<button type="button" class="round quiet remove" aria-label="${label}" ${action}>${icon('trash')}</button>`,
   stat:(label,value,tone='')=>html`<div class="stat ${tone}"><small>${label}</small><b>${value}</b></div>`,
   bar:(share,tone='')=>html`<div class="bar ${tone}" aria-hidden="true"><i style="width:${Math.round(Numbers.clamp(share,0,1)*100)}%"></i></div>`,
   empty:text=>html`<p class="empty">${text}</p>`,

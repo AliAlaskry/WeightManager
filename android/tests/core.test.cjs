@@ -117,21 +117,21 @@ test('savings: nothing before the first finished day, gain shown as gain, compar
   const c=a.json('Savings.lastComparison(Session.state)');near(c.expected,0.13);near(c.actual,0.2);assert.equal(c.days,2);
   assert.equal(journal([1900]).run('Savings.lastComparison(Session.state)'),null);
 });
-test('live savings: the body burns with the clock, food and movement count when logged',()=>{
-  const at=(time,edit)=>{const a=journal([],{now:'2026-12-26T'+time});a.run("Session.day(Dates.today());Session.commit();"+edit);return a.json("Savings.report(Session.state,'today')")};
+test('today\'s effect: the same at any hour, and only food and movement change it',()=>{
+  const at=(time,edit)=>{const a=journal([],{now:'2026-12-26T'+time});a.run("Session.day(Dates.today());Session.commit();"+edit);return {...a.json("Savings.report(Session.state,'today')"),impact:a.json('Impact.of(Session.state,Dates.today(),{calories:0,protein:0})')}};
   const empty=at('12:00:00','');assert.equal(empty.live.started,false);assert.equal(empty.counted,0);assert.equal(empty.calories,0,'nothing is claimed before food is logged');
-  const one='eat(Dates.today(),600,1)';near(at('00:00:00',one).calories,-600);near(at('12:00:00',one).calories,2427/2-600);near(at('18:00:00',one).calories,2427*.75-600);
-  const r=at('12:00:00',one);near(r.live.endOfDay,1827);near(r.kg,(2427/2-600)/7700,1e-6);assert.equal(r.counted,1);
-  near(at('12:00:00',one+";Session.day(Dates.today()).activities=[{type:'walk',mode:'time',amount:10,pace:'normal',weight:105}]").calories,2427/2-600+45.94);
-  near(at('12:00:00',one+";Session.state.travelPeriods=[{start:Dates.today(),end:null,level:1}]").calories,(2427+202.25)/2-600);
+  const big='eat(Dates.today(),2196)';for(const time of ['00:00:00','10:00:00','14:00:00','23:59:00']){const r=at(time,big);near(r.calories,231);near(r.kg,0.03);near(r.kg,-r.impact.netKg,1e-9);near(r.impact.monthlyKg,r.impact.netKg*30,1e-9)}
+  near(at('12:00:00',big).live.burned,2427/2);assert.equal(at('12:00:00',big).live.burn,2427);const walk="Session.day(Dates.today()).activities=[{type:'walk',mode:'time',amount:10,pace:'normal',weight:105}]";
+  near(at('12:00:00',big+';'+walk).calories,231+45.94);near(at('12:00:00',big+';'+walk).live.burned,2427/2+45.94);
+  near(at('12:00:00',big+";Session.state.travelPeriods=[{start:Dates.today(),end:null,level:1}]").live.burned,(2427+202.25)/2);
 });
-test('savings ranges: today, seven days, last weight, beginning',()=>{
+test('savings ranges: today alone, then finished days of a week, since the last weight, since the beginning',()=>{
   const a=journal([1927,1927,1927,1927,null,1927,1927,1927,1927,927],{now:'2026-12-26T00:00:00'}),report=r=>a.json(`Savings.report(Session.state,'${r}')`);
   assert.equal(report('weight').from,'2026-12-17','no reading yet, so from the first logged day');
   a.run("Session.day('2026-12-24').weight=104;Session.commit('2026-12-24',{weightChanged:true});for(const d of Object.values(Session.state.days))d.plan=Session.state.days['2026-12-17'].plan");
-  assert.deepEqual(['today','week','weight','start'].map(r=>report(r).from),['2026-12-26','2026-12-20','2026-12-24','2026-12-17']);
-  near(report('today').calories,-927);near(report('week').calories,2500-927);near(report('weight').calories,1000-927);near(report('start').calories,4000-927);
-  assert.equal(report('week').missing,1);assert.equal(report('start').counted,9);const w=report('weight');assert.equal(w.startWeight,104);near(w.expectedWeight,104-73/7700,1e-6);assert.equal(report('start').startWeight,105);
+  assert.deepEqual(['today','week','weight','start'].map(r=>report(r).from),['2026-12-26','2026-12-19','2026-12-24','2026-12-17']);
+  near(report('today').calories,1500);near(report('week').calories,3000);near(report('weight').calories,1000);near(report('start').calories,4000);
+  assert.equal(report('week').missing,1);assert.equal(report('start').counted,8);const w=report('weight');assert.equal(w.startWeight,104);near(w.expectedWeight,104-1000/7700,1e-6);assert.equal(report('start').startWeight,105);
   is('Savings.nextKilo(1000)',{whole:0,left:6700,share:1000/7700});assert.equal(app.run('Savings.nextKilo(8000).whole'),1);assert.equal(app.run('Savings.nextKilo(8000).left'),7400);assert.equal(app.run('Savings.nextKilo(-50).left'),7700);
 });
 test('coach: one fitting suggestion for every situation',()=>{

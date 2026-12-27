@@ -12,24 +12,27 @@ const Savings=(()=>{
   }
   const since=(state,from,today=Dates.today())=>between(state,from,today);
 
-  /** The day in progress. The body burns through the day, while food and movement count when they are logged. */
+  /**
+   * The day in progress. Its effect on weight compares what was eaten with the burn of the whole day, so it changes only
+   * with food and movement. Setting all the food against the few hours burned so far would show a gain that is not there.
+   */
   function live(state,now=new Date()){
     const k=Dates.key(now),e=Journal.energy(state,k),steady=e.base+e.travel;
     return {started:Journal.loggedMeals(state.days[k])>0,
-      soFar:steady*minutesOfDay(now)/1440+e.exercise-e.travel-e.eaten,endOfDay:-e.net};
+      burned:steady*minutesOfDay(now)/1440+e.exercise-e.travel,burn:e.burn,endOfDay:-e.net};
   }
   function rangeStart(state,range,today){
     if(range==='today')return today;
-    if(range==='week')return Dates.shift(today,-6);
+    if(range==='week')return Dates.shift(today,-7);
     const reading=range==='weight'&&Journal.readings(state).filter(r=>r.date<=today).at(-1)?.date;
     return reading||Object.keys(state.days).filter(k=>Dates.valid(k)&&k<=today&&Journal.loggedMeals(state.days[k])).sort()[0]||today;
   }
-  /** Savings from the start of a range up to this minute. */
+  /** Today alone, or the finished days of a longer range: today joins them once it is over. */
   function report(state,range,now=new Date()){
     const today=Dates.key(now),from=rangeStart(state,range,today),finished=between(state,from,today),current=live(state,now);
-    const calories=finished.calories+(current.started?current.soFar:0),kg=calories/Body.kcalPerKg;
+    const own=range==='today',calories=own?current.started?current.endOfDay:0:finished.calories,kg=calories/Body.kcalPerKg;
     const startWeight=range==='start'?Numbers.parse(state.settings.weight):Journal.weightAt(state,today);
-    return {range,from,calories,kg,live:current,counted:finished.counted+(current.started?1:0),missing:finished.days-finished.counted,
+    return {range,from,calories,kg,live:current,counted:own?Number(current.started):finished.counted,missing:finished.days-finished.counted,
       startWeight,expectedWeight:startWeight-kg};
   }
   /** Whole kilos already saved, and what is left of the next one. */

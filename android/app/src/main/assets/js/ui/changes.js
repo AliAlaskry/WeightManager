@@ -19,14 +19,16 @@ const Changes=(()=>{
     if(Router.quick&&(close||!result.ok))Quick.done(result.ok?message:'تعذر الحفظ، حاول من التطبيق');
     return result.ok;
   }
-  /** Edit settings, library or goals. The message may be a function when it depends on the edit. */
-  function document(edit,message){
+  /** Edit settings, library or goals. `undo` puts back what the edit removed. The message may be a function when it depends on the edit. */
+  function document(edit,message,{undo:back=null}={}){
     Session.reloadIfChanged();edit(state());const result=Session.commit();
-    Overlay.close();Router.draw();announce(result,typeof message==='function'?message():message);return result.ok;
+    Overlay.close();Router.draw();if(back)undo={document:back};announce(result,typeof message==='function'?message():message,back?Actions.tap('undo'):undefined);return result.ok;
   }
   const state=()=>Session.state;
   Actions.register({undo(){
-    if(!undo)return;const {k,before,weightChanged,onUndo}=undo;undo=null;onUndo?.();
+    if(!undo)return;
+    if(undo.document){const back=undo.document;undo=null;back(state());const ok=Session.commit().ok;Router.draw();Overlay.notice(ok?'تم التراجع':'تعذر الحفظ');return}
+    const {k,before,weightChanged,onUndo}=undo;undo=null;onUndo?.();
     if(before)state().days[k]=JSON.parse(before);else delete state().days[k];
     const ok=Session.commit(k,{weightChanged}).ok;Router.draw();Overlay.notice(ok?'تم التراجع':'تعذر الحفظ');
   }});

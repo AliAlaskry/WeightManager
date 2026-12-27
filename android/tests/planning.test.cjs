@@ -38,10 +38,12 @@ test('import: saving adds new foods, updates by name, and leaves the log alone',
   app.run("var n=0;FoodImport.apply(Session.state,FoodImport.parse(text,Session.state).rows,'sweets',()=>'new'+n++);Session.commit()");
   assert.equal(app.run("Session.state.foods.find(f=>f.id==='e9').cal"),170);assert.equal(app.run("Session.state.foods.find(f=>f.id==='new0').category"),'sweets');assert.ok(app.run('Session.state.foods.length')<=count+2);assert.deepEqual(app.json('Session.state.days').length,before.length);assert.deepEqual(app.json('Session.state.days')[today].meals,before[today].meals);
 });
-test('import: a section written out and read back is unchanged',()=>{
-  const app=journal([1900]);for(const c of app.json('Session.state.categories')){
-    app.run(`var text=FoodImport.toText(Session.state.foods.filter(f=>f.category==='${c.id}'),f=>[],f=>Session.state.categories.find(c=>c.id===f.category).name)`);
-    const r=app.json('FoodImport.parse(text,Session.state)');assert.ok(r.rows.length>3&&r.rows.every(x=>x.status==='same'),c.name+' '+JSON.stringify(r.rows.find(x=>x.status!=='same')))}
+test('import: a known food takes only what is written and keeps the rest',()=>{
+  const app=journal([1900]),apply=text=>{const r=parse(app,text).rows[0];app.run("FoodImport.apply(Session.state,FoodImport.parse(text,Session.state).rows,'sweets',()=>'n')");return [r.status,app.json("(f=>({...f,units:f.units&&f.units.map(u=>[u.label,u.grams])}))(Session.state.foods.find(f=>f.id==='e0'))")]};
+  const start=app.json("Session.state.foods.find(f=>f.id==='e0')");let [status,f]=apply('عيش بلدى، 260');assert.deepEqual([status,f.cal,f.p,f.category],['update',260,start.p,start.category]);
+  [status,f]=apply('عيش بلدي، رغيف=95، لقمة=15');assert.equal(status,'update');assert.deepEqual([f.cal,f.p],[260,start.p]);assert.deepEqual(f.units,[['رغيف',95],['نصف رغيف',45],['ربع رغيف',22.5],['لقمة',15]]);assert.equal(new Set(app.json("Session.state.foods.find(f=>f.id==='e0').units.map(u=>u.id)")).size,4);
+  assert.equal(apply('عيش بلدي، رغيف=95')[0],'same');assert.equal(apply('عيش بلدي، 260')[0],'same');assert.equal(apply('عيش بلدي')[0],'error');assert.equal(app.run("Session.state.foods.filter(f=>FoodLibrary.simplify(f.name)==='عيش بلدي').length"),1,'never twice');
+  assert.equal(parse(app,'صنف غير موجود، 100').rows[0].status,'error','a new food needs both values');
 });
 
 test('search: spelling variants, every word, favourites first',()=>{
@@ -53,7 +55,7 @@ test('foods: the requested dishes and shop products are there, with ingredients 
   const app=boot(),names=new Set(app.json('Catalogue.foods().map(f=>f.name)'));
   for(const n of ['بسلة مطبوخة بالصلصة بدون جزر','بسلة بالجزر مطبوخة بالصلصة','بسلة باللحمة','جلاش باللحمة المفرومة','جلاش بالجبنة','تورلي بالخضار','قلقاس بالخضرة','ممبار محشي محمر','زبادي يوناني سادة','نودلز سريعة جافة','كورن فليكس سادة','لانشون سادة','بار بروتين'])assert.ok(names.has(n),n);
   const peas=app.json("Catalogue.ingredients(Catalogue.foods().find(f=>f.id==='x115'))");assert.ok(!peas.parts.some(([n])=>n.includes('جزر')));assert.equal(peas.makes,780);
-  const raw=app.json('extraFoodRows');assert.ok(raw.length>240&&raw.every(r=>r[5]));
+  assert.ok(names.has('كيكة شوكولاتة سادة'));assert.ok(app.run('dishRows.length')>=200);assert.ok([...app.json('extraFoodRows'),...app.json('dishRows')].every(r=>r[5]&&(r[7]===null||app.run(`'${r[7]}' in portionSets`))));
 });
 
 const impact=(app,cal,p=0)=>app.json(`Impact.of(Session.state,Dates.today(),{calories:${cal},protein:${p}})`);
@@ -131,13 +133,19 @@ test('rate: refused for the future, for no date, and without a safety copy',()=>
 
 test('update from 2.12.0: new foods arrive, nothing of the user changes',()=>{
   const text=fs.readFileSync(path.join(__dirname,'fixtures/state-2.12.0.json'),'utf8'),old=JSON.parse(text),app=boot({stored:text});assert.equal(app.run('Session.load()'),'ready');assert.equal(app.device.backups['before-update'],text);app.run('Session.commit()');
-  const now=JSON.parse(app.device.stored),food=id=>now.foods.find(f=>f.id===id);assert.equal(now.schema,5);
+  const now=JSON.parse(app.device.stored),food=id=>now.foods.find(f=>f.id===id);assert.equal(now.schema,6);
   assert.deepEqual(now.foods.slice(0,old.foods.length).map(f=>f.id==='e42'?{...f,name:'بسلة بالجزر'}:f),old.foods);assert.equal(food('e0').cal,250,'edited value kept');assert.equal(food('e42').name,'بسلة بالجزر مطبوخة بالصلصة');
   assert.ok(!food('x126'),'the user already has this dish');assert.equal(food('mine1').cal,333);assert.ok(food('x115'));assert.equal(food('x232').category,'uncategorized','its section was deleted');assert.ok(now.categories.some(c=>c.id==='market')&&!now.categories.some(c=>c.id==='drinks'));
   for(const [k,d] of Object.entries(old.days)){assert.deepEqual(now.days[k].meals,d.meals);assert.deepEqual(now.days[k].plan,d.plan);assert.deepEqual(now.days[k].activities,d.activities)}
   assert.deepEqual(now.goals,old.goals);assert.deepEqual([now.mealPlans,now.savedMeals,now.recovery],[[],[],{since:today}]);assert.equal(debt(app).left,0,'old days open nothing');
   const again=boot({stored:app.device.stored});again.run('Session.load();Session.commit()');assert.equal(again.device.stored,app.device.stored,'second start changes nothing');
   assert.equal(app.run(`Session.replace({...Session.state,mealPlans:[{id:'a'}]})`),false,'damaged plan refused');
+});
+test('update from 2.13.0: the second set of foods arrives, plans get a day, everything else stays',()=>{
+  const text=fs.readFileSync(path.join(__dirname,'fixtures/state-2.13.0.json'),'utf8'),old=JSON.parse(text),app=boot({stored:text});assert.equal(app.run('Session.load()'),'ready');app.run('Session.commit()');const now=JSON.parse(app.device.stored),food=id=>now.foods.find(f=>f.id===id);
+  assert.equal(now.schema,6);assert.deepEqual(now.foods.slice(0,old.foods.length),old.foods);assert.ok(food('y4'));assert.ok(!food('y1'),'the user already has a chocolate cake');assert.ok(!food('x5'),'a deleted food stays deleted');assert.equal(food('x1').favourite,true);
+  assert.deepEqual(now.mealPlans,old.mealPlans.map(p=>({...p,date:today})));assert.deepEqual([now.savedMeals,now.days,now.recovery,now.goals],[old.savedMeals,old.days,old.recovery,old.goals]);
+  const again=boot({stored:app.device.stored});again.run('Session.load();Session.commit()');assert.equal(again.device.stored,app.device.stored,'second start changes nothing');
 });
 test('widget: the target of coming days does not carry today\'s movement',()=>{
   const app=journal([1900]);app.run("Session.day(Dates.today()).activities.push({type:'walk',mode:'time',amount:60,pace:'fast',weight:105});Session.commit()");

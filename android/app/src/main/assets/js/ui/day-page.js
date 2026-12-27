@@ -56,29 +56,28 @@ const DayPage=(()=>{
           <span class="between"><b>${m.name}</b>${m.items.length?html`<span><small class="inline">${Numbers.whole(t.protein)} جم بروتين ·</small> <b>${Numbers.whole(t.calories)}</b></span>`:''}</span>
           <small class="clip">${m.items.length?m.items.map(i=>i.snapshot?.name).join('، '):'لم تسجل بعد'}</small></button>
           ${Ui.iconButton('plus','إضافة إلى '+m.name,Actions.tap('addFood',j),'soft')}</section>`})}
-      ${k===Dates.today()?Basket.plans():''}${Ui.button('خطّط لوجبة أو أضف أكثر من صنف',Actions.tap('addMany'),'soft wide')}`;
+      ${k===Dates.today()?Basket.plans():''}`;
   }
   function meal(k,j){
     const m=dayOf(k).meals[j];if(!m)return food(k);
-    const t=Journal.mealTotals(m);
-    return html`${backTitle(m.name,Ui.menu([m.items.length&&['أضفها إلى وجباتي','keepMeal',[j]],['تغيير الاسم','renameMeal',[j]],['حذف الوجبة','deleteMeal',[j],true]]))}
+    const t=Journal.mealTotals(m),scope='meal:'+k+':'+j;
+    const body=i=>html`<span class="grow"><b>${i.snapshot?.name}</b><small>${i.portion?Numbers.quantity(i.portion.quantity)+' '+i.portion.label+' · ':''}${Numbers.quantity(i.g)} جم · ${Numbers.decimal(i.g*i.snapshot.p/100)} جم بروتين</small></span><b>${Numbers.whole(i.g*i.snapshot.cal/100)}</b>`;
+    return html`${backTitle(m.name,Ui.menu([m.items.length&&['احفظها في وجباتي','keepMeal',[j]],m.items.length>1&&['تحديد أكثر من صنف','select',[scope]],['تغيير الاسم','renameMeal',[j]],['حذف الوجبة','deleteMeal',[j],true]]))}
       <p class="muted">${Numbers.whole(t.calories)} سعرة · ${Numbers.whole(t.protein)} جم بروتين</p>
-      <section class="card list">${m.items.length?m.items.map((i,x)=>html`<div class="item"><button type="button" class="plain grow" ${Actions.tap('editItem',j,x)}><b>${i.snapshot?.name}</b>
-        <small>${i.portion?Numbers.quantity(i.portion.quantity)+' '+i.portion.label+' · ':''}${Numbers.quantity(i.g)} جم · ${Numbers.decimal(i.g*i.snapshot.p/100)} جم بروتين</small></button>
-        <b>${Numbers.whole(i.g*i.snapshot.cal/100)}</b>${Ui.menu([['تعديل','editItem',[j,x]],['حذف','removeItem',[j,x],true]])}</div>`):Ui.empty('لا يوجد أكل في هذه الوجبة.')}</section>
-      ${Ui.button('+ إضافة أكل',Actions.tap('addFood',j),'wide')}`;
+      <section class="card list">${m.items.length?m.items.map((i,x)=>Selection.on(scope)?Selection.row(scope,x,body(i)):html`<div class="item"><button type="button" class="plain grow row nowrap" ${Actions.tap('editItem',j,x)}>${body(i)}</button>${Ui.remove('حذف '+i.snapshot?.name,Actions.tap('removeItem',j,x))}</div>`):Ui.empty('لا يوجد أكل في هذه الوجبة.')}</section>
+      ${Selection.on(scope)?Selection.bar(scope,m.items.map((_,x)=>x),Actions.tap('removeSelected',j)):Ui.button('+ إضافة أكل',Actions.tap('addFood',j),'wide')}`;
   }
   const backTitle=(title,extra='')=>html`<div class="between titleRow"><div class="row">${Ui.iconButton('back','رجوع',Actions.tap('back'),'quiet')}<h1>${title}</h1></div>${extra}</div>`;
   function move(k){
     const day=dayOf(k),e=Journal.energy(state(),k),weight=Journal.weightAt(state(),k);
-    return html`<div class="between titleRow"><h1>الحركة</h1>${Ui.menu([day.activities.length&&['حذف كل الحركة','clearMoves',[],true]],'إجراءات الحركة')}</div>
+    return html`<div class="between titleRow"><h1>الحركة</h1>${day.activities.length>1?Ui.button('حذف الكل',Actions.tap('clearMoves'),'small quiet'):''}</div>
       <section class="card"><div class="stats three">${Ui.stat('دقيقة',Numbers.whole(e.minutes))}${Ui.stat('كم',Numbers.decimal(e.distance))}${Ui.stat('سعرة حرق',Numbers.whole(e.exercise))}</div>
         <h3>مشيت كم دقيقة؟</h3><div class="quickRow">${[5,10,15,30].map(m=>html`<button type="button" class="soft" ${Actions.tap('quickWalk',m)}><b>${m}</b>
           <small dir="ltr">−${Numbers.whole(Movement.measure({type:'walk',pace:'normal',amount:m},weight).burn)}</small></button>`)}</div>
         ${Ui.button('مسافة أو نشاط آخر',Actions.tap('openMove'),'quiet wide')}</section>
       <section class="card list">${day.activities.length?day.activities.map((a,i)=>{const v=Movement.measure(a,weight);return html`<div class="item"><button type="button" class="plain grow" ${Actions.tap('openMove',i)}>
         <b>${Movement.label(a.type)}</b><small>${Numbers.whole(v.minutes)} دقيقة${v.distance?' · '+Numbers.decimal(v.distance)+' كم':''}</small></button><b>${Numbers.whole(v.burn)}</b>
-        ${Ui.menu([['تعديل','openMove',[i]],['حذف','removeMove',[i],true]])}</div>`}):Ui.empty('لم تسجل حركة في هذا اليوم.')}</section>`;
+        ${Ui.remove('حذف '+Movement.label(a.type),Actions.tap('removeMove',i))}</div>`}):Ui.empty('لم تسجل حركة في هذا اليوم.')}</section>`;
   }
   function health(k){
     const day=dayOf(k),goal=Goals.isActive(state(),'water',k)?Goals.waterLitres:0,water=Numbers.parse(day.water),sleep=Numbers.parse(day.sleep);

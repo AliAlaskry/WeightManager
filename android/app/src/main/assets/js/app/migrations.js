@@ -1,6 +1,6 @@
 // Turns any earlier document into the current shape without touching what the user recorded.
 const Migrations=(()=>{
-  const current=5,uncategorized='uncategorized';
+  const current=6,uncategorized='uncategorized';
   const previousCategoryNames={grains:'خبز وحبوب',protein:'لحوم وبيض وأسماك',vegetables:'خضروات',dairy:'ألبان',
     sweets:'حلويات وتسالي',fats:'دهون وإضافات',mixed:'أطباق منزلية'};
   const list=(owner,key)=>{if(!Array.isArray(owner[key]))owner[key]=[];return owner[key]};
@@ -34,6 +34,16 @@ const Migrations=(()=>{
       if(!i.snapshot)i.snapshot=f?{name:f.name,cal:f.cal,p:f.p}:{name:'صنف محذوف',cal:0,p:0};
     }
   }
+  const isAddition=id=>Object.values(Catalogue.additions).some(ids=>ids.includes(id));
+  /** Bundled foods of one version. A food the user already has under the same name keeps the user's values. */
+  function addFoods(state,added){
+    const bundled=new Map(Catalogue.foods().map(f=>[f.id,f])),ids=new Set(state.foods.map(f=>f.id));
+    const present=new Set(state.categories.map(c=>c.id)),names=new Set(state.foods.map(f=>FoodLibrary.simplify(f.name)));
+    for(const id of added){
+      const f=bundled.get(id);
+      if(!ids.has(id)&&!names.has(FoodLibrary.simplify(f.name)))state.foods.push({...f,category:present.has(f.category)?f.category:uncategorized});
+    }
+  }
   function upgradeLibrary(state){
     const legacy=new Map(legacyFoods.map(([id,name,category,values])=>[id,{name,category,values}]));
     const bundled=new Map(Catalogue.foods().map(f=>[f.id,f])),hadCategories=Array.isArray(state.categories);
@@ -57,7 +67,7 @@ const Migrations=(()=>{
     }
     const ids=new Set(state.foods.map(f=>f.id));
     for(const f of bundled.values())
-      if(!legacy.has(f.id)&&!ids.has(f.id)&&!Catalogue.additions.includes(f.id))state.foods.push({...f,category:present.has(f.category)?f.category:uncategorized});
+      if(!legacy.has(f.id)&&!ids.has(f.id)&&!isAddition(f.id))state.foods.push({...f,category:present.has(f.category)?f.category:uncategorized});
   }
   /** Credits stored on days by the first points version. */
   function convertHabitChecks(state){
@@ -117,14 +127,9 @@ const Migrations=(()=>{
       const [id,name]=Catalogue.categories.find(([id])=>id==='market'),after=state.categories.findIndex(c=>c.id==='sandwiches');
       state.categories.splice(after<0?state.categories.length:after+1,0,{id,name});
     }
-    const bundled=new Map(Catalogue.foods().map(f=>[f.id,f])),peas=bundled.get('e42'),ids=new Set(state.foods.map(f=>f.id));
+    const peas=Catalogue.foods().find(f=>f.id==='e42');
     for(const f of state.foods)if(f.id==='e42'&&f.name==='بسلة بالجزر'&&f.cal===peas.cal&&f.p===peas.p)f.name=peas.name;
-    const present=new Set(state.categories.map(c=>c.id)),names=new Set(state.foods.map(f=>FoodLibrary.simplify(f.name)));
-    // A food the user already added under the same name keeps the user's values.
-    for(const id of Catalogue.additions){
-      const f=bundled.get(id);
-      if(!ids.has(id)&&!names.has(FoodLibrary.simplify(f.name)))state.foods.push({...f,category:present.has(f.category)?f.category:uncategorized});
-    }
+    addFoods(state,Catalogue.additions[5]);
     Object.assign(state,{...planning(),...state});
   }
   function upgrade(input){
@@ -134,6 +139,8 @@ const Migrations=(()=>{
     if(from<3)toSchema3(state);
     if(from<4)toSchema4(state);
     if(from<5)toSchema5(state);
+    // 2.13: a second set of bundled foods, and plans know their day.
+    if(from<6){addFoods(state,Catalogue.additions[6]);for(const p of state.mealPlans)p.date=p.date||Dates.today()}
     state.schema=Math.max(from,current);
     return state;
   }

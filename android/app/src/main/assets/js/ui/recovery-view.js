@@ -12,7 +12,7 @@ const RecoveryView=(()=>{
     if(r.cleared)return html`<section class="card recovery done"><b>رجعت لهدفك 👏</b><small>غطيت ${w(r.paid)} سعرة، وانتهى الموضوع.</small></section>`;
     if(!r.left)return '';
     const s=chosen(r),e=Journal.energy(state(),Dates.today()),over=e.remaining<0,limit=s?.cut&&!over?html`<small>حاول تقف اليوم عند ${w(e.target-s.cut)} سعرة.</small>`:'';
-    return html`<section class="card recovery"><div class="between"><b>${over?'يوم واحد لا يغيّر رحلتك':'الرجوع للهدف'}</b>${Ui.menu([['تجاهل وكمّل عادي','ignoreRecovery']],'إجراءات الرجوع للهدف')}</div>
+    return html`<section class="card recovery"><div class="between"><b>${over?'يوم واحد لا يغيّر رحلتك':'الرجوع للهدف'}</b>${Ui.button('تجاهل',Actions.tap('ignoreRecovery'),'small quiet')}</div>
       <div class="between"><small>باقي ${w(r.left)} من ${w(r.total)} سعرة</small><small>${r.paid?'غطيت '+w(r.paid):''}</small></div>${Ui.bar(r.paid/r.total)}
       ${s?html`<p>${describe(s)}</p>${limit}`:html`<p class="muted">اختر الطريقة الأسهل عليك. البطاقة تبقى حتى تكتمل.</p>`}
       <div class="row">${s?.minutes?Ui.button('مشيت '+w(s.minutes)+' دقيقة',Actions.tap('recoveryWalk',s.minutes,s.pace),'small'):''}${Ui.button(s?'تغيير الحل':'اختر حلاً',Actions.tap('recoveryOptions'),'small '+(s?'soft':''))}</div></section>`;

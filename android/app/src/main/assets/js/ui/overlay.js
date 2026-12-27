@@ -39,6 +39,14 @@ const Overlay=(()=>{
     ($('#sheet').open?$('#sheet'):document.body).append(el);
     el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{el.hidden=true},undo?8000:2800);
   }
+  /** A message can be dragged down out of the way before it goes by itself. */
+  function dismissible(el){
+    let from=null;const move=y=>{el.style.setProperty('--drag',Math.max(0,y)+'px')};
+    el.addEventListener('touchstart',e=>{from=e.touches[0].clientY},{passive:true});
+    el.addEventListener('touchmove',e=>{if(from!=null)move(e.touches[0].clientY-from)},{passive:true});
+    const end=()=>{const drag=parseFloat(el.style.getPropertyValue('--drag'))||0;from=null;move(0);if(drag>24)el.hidden=true};
+    el.addEventListener('touchend',end);el.addEventListener('touchcancel',()=>{from=null;move(0)});
+  }
   function celebrate(title,text){
     const el=document.createElement('div');el.className='celebration';el.setAttribute('role','status');
     el.innerHTML=render(html`<span>🔥</span><b>${title}</b><small>${text}</small>`);
@@ -49,6 +57,7 @@ const Overlay=(()=>{
     if(el?.matches?.('input,select,textarea'))el.scrollIntoView({block:'nearest'});
   }
   function listen(){
+    dismissible($('#toast'));
     $('#sheet').addEventListener('close',closed);
     $('#sheet').addEventListener('click',e=>{if(e.target===$('#sheet'))close()});
     document.addEventListener('click',e=>{if(anchor&&!anchor.contains(e.target))closeMenu()});

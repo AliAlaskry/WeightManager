@@ -36,16 +36,25 @@ const FoodImport=(()=>{
     if(!Array.isArray(list))throw Error('list');
     return list.map(fromRecord);
   }
-  function check(row,state,seen){
+  /** Units of a food with new ones added. The same label takes the new weight. */
+  function mergeUnits(food,added){
+    const units=(food.units?.length?food.units:Catalogue.defaultUnits(food)).map(u=>({...u}));
+    for(const u of added){const own=units.find(o=>FoodLibrary.simplify(o.label)===FoodLibrary.simplify(u.label));if(own)own.grams=u.grams;else units.push({...u,id:'i'+(units.length+1)+Math.round(u.grams)})}
+    return units;
+  }
+  function check(row,state,seen,library){
     const name=row.name.replace(/\s+/g,' ').trim().slice(0,80),per=row.per==null?100:number(row.per),result={name,status:'error'};
     const fail=error=>({...result,error});
     if(!name||!isNaN(number(name)))return fail('الاسم ناقص');
     if(row.problem)return fail(row.problem);
-    const cal=number(row.cal),p=number(row.p);
+    // A food that exists may be given only what changes; the rest stays as it is.
+    const key=FoodLibrary.simplify(name),existing=library.get(key),given=v=>v!=null&&v!=='';
+    if(existing&&![row.cal,row.p,row.category].some(given)&&!row.units.length)return fail('موجود بالفعل. اكتب القيمة الجديدة بعد الاسم');
+    const keep=(v,old,digits)=>existing&&!given(v)?old:round(number(v)*100/per,digits),cal=keep(row.cal,existing?.cal,1),p=keep(row.p,existing?.p,2);
     if(isNaN(cal)||isNaN(p))return fail(isNaN(cal)?'السعرات ناقصة أو ليست رقماً':'البروتين ناقص أو ليس رقماً');
     if(!(per>0&&per<=5000))return fail('الوزن بعد «لكل» غير صحيح');
-    const value={cal:round(cal*100/per,1),p:round(p*100/per,2)};
-    if(!FoodLibrary.plausible(value.cal,value.p))return fail('السعرات لا تتناسب مع البروتين');
+    const value={cal,p};
+    if((given(row.cal)||given(row.p))&&!FoodLibrary.plausible(cal,p))return fail('السعرات لا تتناسب مع البروتين');
     const units=[];
     for(const [label,weight] of row.units){
       const text=String(label??'').trim().slice(0,40),grams=number(weight);
@@ -53,7 +62,6 @@ const FoodImport=(()=>{
       if(units.some(u=>u.label===text))return fail('الوحدة «'+text+'» مكررة');
       units.push({id:'i'+(units.length+1),label:text,grams,step:0.5});
     }
-    const key=FoodLibrary.simplify(name);
     if(seen.has(key))return fail('الاسم مكرر في القائمة');
     seen.add(key);
     let category;
@@ -61,8 +69,8 @@ const FoodImport=(()=>{
       const wanted=FoodLibrary.simplify(row.category);category=state.categories.find(c=>c.id===row.category||FoodLibrary.simplify(c.name)===wanted)?.id;
       if(!category)return fail('لا يوجد قسم باسم «'+row.category+'»');
     }
-    const existing=FoodLibrary.named(state.foods,name),before=existing&&{cal:existing.cal,p:existing.p};
-    const changed=!existing||before.cal!==value.cal||before.p!==value.p||units.length>0||category&&category!==existing.category;
+    const before=existing&&{cal:existing.cal,p:existing.p};
+    const changed=!existing||before.cal!==value.cal||before.p!==value.p||units.some(u=>!mergeUnits(existing,[]).some(o=>FoodLibrary.simplify(o.label)===FoodLibrary.simplify(u.label)&&o.grams===u.grams))||category&&category!==existing.category;
     return {name:existing?.name||name,...value,category,units,id:existing?.id,before,status:existing?changed?'update':'same':'new'};
   }
   /** Rows in the order they were written: status is new, update, same or error. */
@@ -70,8 +78,8 @@ const FoodImport=(()=>{
     let list;try{list=records(text)}catch{return {problem:'صيغة JSON غير سليمة',rows:[]}}
     if(!list.length)return {problem:'اكتب صنفاً واحداً على الأقل',rows:[]};
     if(list.length>maxRows)return {problem:'الحد الأقصى '+maxRows+' صنف في المرة',rows:[]};
-    const seen=new Set();
-    return {problem:'',rows:list.map((row,i)=>({line:i+1,...check(row,state,seen)}))};
+    const seen=new Set(),library=new Map(state.foods.map(f=>[FoodLibrary.simplify(f.name),f]));
+    return {problem:'',rows:list.map((row,i)=>({line:i+1,...check(row,state,seen,library)}))};
   }
   /** Writes accepted rows into the library. A changed food keeps its id, so its history stays linked. */
   function apply(state,rows,fallbackCategory,newId){
@@ -81,10 +89,8 @@ const FoodImport=(()=>{
       const food=state.foods.find(f=>f.id===row.id);
       if(food.cal!==row.cal||food.p!==row.p)delete food.recipe;
       Object.assign(food,{cal:row.cal,p:row.p});if(row.category)food.category=row.category;
-      if(row.units.length){food.units=row.units;delete food.lastUnit}
+      if(row.units.length)food.units=mergeUnits(food,row.units)
     }
   }
-  /** The same text format for existing foods, ready to edit and paste back. Names cannot carry a separator. */
-  const toText=(foods,unitsOf,categoryName)=>foods.map(f=>[f.name.replace(/[،,;؛|\t]/g,' '),f.cal,f.p,categoryName(f),...unitsOf(f).map(u=>u.label.replace(/[،,;؛|=:]/g,' ')+'='+u.grams)].filter(v=>v!=='').join('، ')).join('\n');
-  return {parse,apply,toText};
+  return {parse,apply,mergeUnits};
 })();

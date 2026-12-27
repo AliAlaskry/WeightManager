@@ -2,7 +2,7 @@
 const Quick=(()=>{
   let finished=false;
   const routes={
-    food:()=>FoodLog.open(),move:()=>ActivityLog.openMove(),weight:()=>ActivityLog.openMeasure('weight'),
+    food:()=>AddPage.open(),move:()=>ActivityLog.openMove(),weight:()=>ActivityLog.openMeasure('weight'),
     sleep:()=>Actions.run('openSleep'),water:()=>Actions.run('openWater'),
     'water+':()=>ActivityLog.addWater(0.25),'walk10':()=>Actions.run('quickWalk',[10]),
     modes:()=>Router.visit('settings','','modes')
@@ -24,7 +24,7 @@ const Quick=(()=>{
     Router.quick=true;document.body.classList.add('quick');
     if(!Session.configured()){done('افتح التطبيق لإكمال بياناتك أولاً');return}
     (routes[route]||routes.food)();
-    Overlay.onClose=()=>setTimeout(()=>{if(!Overlay.isOpen())done('')},0);
+    Overlay.onClose=()=>setTimeout(()=>{if(!Overlay.isOpen()&&Router.view.page!=='add')done('')},0);
   }
   Actions.register({quickAdd:menu,route:run});
   return {start,done,has:route=>route in routes};

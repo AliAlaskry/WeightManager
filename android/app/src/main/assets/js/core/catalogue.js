@@ -1,6 +1,6 @@
 // Read-only access to the bundled food data: values, provenance and default portions.
 const Catalogue=(()=>{
-  const rows=new Map([...foodRows,...extraFoodRows].map(([id,name,cal,p,category,source,note,units])=>
+  const rows=new Map([...foodRows,...extraFoodRows,...dishRows].map(([id,name,cal,p,category,source,note,units])=>
     [id,{id,name,cal,p,category,source,note,units}]));
   const round=(value,digits)=>Math.round(value*10**digits)/10**digits;
 
@@ -47,5 +47,5 @@ const Catalogue=(()=>{
     if(!row||row.name!==food.name||!row.units)return [];
     return portionSets[row.units].map(([id,label,grams,step=0.5])=>({id,label,grams,step}));
   }
-  return {categories:foodCategories,foods,fromRecipe,provenance,ingredients,defaultUnits,additions:extraFoodRows.map(([id])=>id),has:id=>rows.has(id)};
+  return {categories:foodCategories,foods,fromRecipe,provenance,ingredients,defaultUnits,additions:{5:extraFoodRows.map(([id])=>id),6:dishRows.map(([id])=>id)},has:id=>rows.has(id)};
 })();

@@ -35,17 +35,18 @@ function page(name,options,script,[width,height]=[360,700]){
 const open=(name,args)=>new Promise((ok,no)=>execFile(chrome,['--headless','--disable-gpu','--no-first-run','--disable-extensions','--hide-scrollbars','--user-data-dir='+path.join(root,'p-'+name),...args],
   {encoding:'utf8',timeout:40000,maxBuffer:32*1024*1024},(e,out)=>e?no(e):ok(out)));
 
-const options={quickWater:{quick:'water+'},quickWalk:{quick:'walk10'},quickFood:{quick:'food'},quickWeight:{quick:'weight'},quickMove:{quick:'move'},quickSleep:{quick:'sleep'},quickCancel:{quick:'weight'},
+const options={quickWater:{quick:'water+'},quickWalk:{quick:'walk10'},quickFood:{quick:'food'},quickFoodPlan:{quick:'food'},quickFoodBack:{quick:'food'},quickWeight:{quick:'weight'},quickMove:{quick:'move'},quickSleep:{quick:'sleep'},quickCancel:{quick:'weight'},
   quickFailure:{quick:'water+',failing:true},quickNewUser:{quick:'food',stored:''},firstRun:{stored:''},firstRunImport:{stored:''},broken:{stored:'{"days":'}};
 const sizes={screenFit:[[320,568],[360,700],[412,915],[740,360]]};
 const screens={summary:"go('day')",food:"go('day','food')",move:"go('day','move')",health:"go('day','health')",weight:"go('journey')",savedToday:"Session.state.savingsRange='today';go('journey')",goalsPage:"Goals.add(Session.state,'walk3',Dates.today());Goals.quit(Session.state,'walk3',Dates.today());Goals.add(Session.state,'plan',Dates.today());Goals.quit(Session.state,'monthlyMove',Dates.today());go('journey','goals')",calendar:"go('journey','calendar')",
   awards:"go('journey','awards')",foods:"go('foods')",section:"go('foods','','category:legumes')",settings:"go('settings')",modes:"go('settings','','modes')",data:"go('settings','','data')",profile:"go('settings','','profile')",
-  travel:"Actions.run('setTrip',[1]);go('day')",streak:"Actions.run('streakDetails')",picker:"Actions.run('addFood',[2])",portion:"Actions.run('addFood',[2]);Actions.run('pickFood',['e0'])",quickadd:"Actions.run('quickAdd')",details:"Actions.run('energyDetails',[Dates.today()])",savings:"Actions.run('savingsDetails')",addGoal:"Actions.run('addGoal',['daily'])",
+  travel:"Actions.run('setTrip',[1]);go('day')",streak:"Actions.run('streakDetails')",add:"go('day','food');Actions.run('addFood',[2])",portion:"go('day','food');Actions.run('open',['meal:0']);Actions.run('editItem',[0,1])",quickadd:"Actions.run('quickAdd')",details:"Actions.run('energyDetails',[Dates.today()])",savings:"Actions.run('savingsDetails')",addGoal:"Actions.run('addGoal',['daily'])",
   recovery:"day().meals[1].items[0].g=1400;Session.commit();go('day')",solutions:"day().meals[1].items[0].g=1400;Session.commit();go('day');Actions.run('recoveryOptions')",protein:"go('day');Actions.run('proteinSources')",whatIf:"Actions.run('whatIf',[500])",
-  pickSection:"go('day','food');Actions.run('addFood',[2]);Actions.run('pickSection',['market'])",many:"go('day','food');Actions.run('addMany');Actions.run('pickFood',['e0']);Actions.run('pickFood',['f12'])",
-  basket:"go('day','food');Actions.run('addMany');for(const f of ['x126','f35','e90'])Actions.run('pickFood',[f]);Actions.run('openBasket')",plan:"go('day','food');Actions.run('addMany');for(const f of ['f15','f8'])Actions.run('pickFood',[f]);Actions.run('openBasket');Actions.run('planBasket')",
-  bulk:"go('foods','','bulk')",bulkReview:"go('foods','','bulk');$('#bulkText').value='جلاش بالسبانخ، 240، 8، قطعة=120\\nعيش بلدي، 260، 9\\nغلط، 50، 40\\nبسكويت، 142، 2، لكل=30';Actions.run('reviewBulk')",
-  foodInfo:"go('foods');Actions.run('foodInfo',['x126'])",rate:"go('settings','','profile');$('[name=rate]').value='0.5';$('#view form').requestSubmit()",overPortion:"Actions.run('addFood',[2]);Actions.run('pickFood',['x126']);$('[name=quantity]').value='6';Actions.run('previewPortion',['x126'])"};
+  pickSection:"go('day','food');Actions.run('addFood',[2]);Actions.run('pickSection',['sweets'])",
+  basket:"go('day','food');Actions.run('addFood',[1]);for(const f of ['e0','x126'])Actions.run('pickFood',[f])",basketOver:"go('day','food');Actions.run('addFood',[1]);for(const f of ['x126','f35','e90','y1'])Actions.run('pickFood',[f]);Actions.run('toggleBasket')",
+  plan:"go('day','food');Actions.run('addFood',[1]);for(const f of ['f15','f8'])Actions.run('pickFood',[f]);Actions.run('planBasket')",select:"go('day','food');Actions.run('open',['meal:0']);Actions.run('select',['meal:'+Dates.today()+':0']);Actions.run('toggleSelected',['0'])",meal:"go('day','food');Actions.run('open',['meal:0'])",
+  bulk:"go('foods','','bulk');type($('#bulkText'),['جلاش بالسبانخ، 240، 8، قطعة=120','عيش بلدي، رغيف=95','غلط، 50، 40'].join(String.fromCharCode(10)))",
+  foodInfo:"go('foods');Actions.run('foodInfo',['x126'])",rate:"go('settings','','profile');$('[name=rate]').value='0.5';$('#view form').requestSubmit()"};
 const helpers=fs.readFileSync(path.join(__dirname,'browser-page.js'),'utf8');
 
 (async()=>{

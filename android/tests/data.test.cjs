@@ -6,7 +6,7 @@ const old=()=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/state-2.1
 test('first run: empty, usable, and ready after the profile',()=>{
   const app=boot();assert.equal(app.run('Session.load()'),'ready');assert.equal(app.run('Session.configured()'),false);assert.equal(app.run('Session.commit().ok'),true);
   app.run(`Object.assign(Session.state.settings,${profile});Session.commit()`);assert.equal(app.run('Session.configured()'),true);
-  const s=JSON.parse(app.device.stored);assert.equal(s.schema,5);assert.equal(s.goals.length,8);assert.equal(s.foods.length,app.run('Catalogue.foods().length'));assert.equal(s.widgetSummary.target,2100);
+  const s=JSON.parse(app.device.stored);assert.equal(s.schema,6);assert.equal(s.goals.length,8);assert.equal(s.foods.length,app.run('Catalogue.foods().length'));assert.equal(s.widgetSummary.target,2100);
 });
 test('a failed save is reported and keeps the entry in memory for a later save',()=>{
   const app=journal([1900]),before=app.device.stored;app.device.fail=true;app.run('Session.day(Dates.today()).water=1');
@@ -72,7 +72,7 @@ const from211=()=>fs.readFileSync(path.join(__dirname,'fixtures/state-2.11.0.jso
 test('update from 2.11.0: records, points and chosen goals stay, the water target becomes fixed',()=>{
   const text=from211(),old=JSON.parse(text),now=Object.keys(old.days).sort().at(-1)+'T22:00:00',app=boot({stored:text,now});
   assert.equal(app.run('Session.load()'),'ready');assert.equal(app.device.backups['before-update'],text);const xp=app.run('Session.streak.totalXp');assert.equal(app.run('Session.commit().ok'),true);
-  const s=JSON.parse(app.device.stored);assert.equal(s.schema,5);assert.deepEqual(s.foods.slice(0,old.foods.length).map(f=>f.id==='e42'?{...f,name:'بسلة بالجزر'}:f),old.foods);assert.deepEqual(s.categories.filter(c=>c.id!=='market'),old.categories);
+  const s=JSON.parse(app.device.stored);assert.equal(s.schema,6);assert.deepEqual(s.foods.slice(0,old.foods.length).map(f=>f.id==='e42'?{...f,name:'بسلة بالجزر'}:f),old.foods);assert.deepEqual(s.categories.filter(c=>c.id!=='market'),old.categories);
   for(const [k,d] of Object.entries(old.days)){assert.deepEqual(s.days[k].meals,d.meals);assert.deepEqual(s.days[k].activities,d.activities);assert.deepEqual(s.days[k].plan,d.plan);for(const f of ['weight','waist','water','sleep'])assert.equal(s.days[k][f],d[f])}
   assert.deepEqual(s.goals.map(g=>g.id).sort(),[...old.selectedChallenges].sort());assert.ok(s.goals.every(g=>g.start===old.goalsSince&&g.quit===null));
   assert.ok(!('waterGoal' in s.settings)&&!('selectedChallenges' in s));assert.ok(xp>=540);

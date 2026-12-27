@@ -4,10 +4,11 @@
   const sections=()=>[...state().categories,{id:none,name:'بدون قسم'}];
   const badge={reference:'مرجع',calculated:'محسوب',estimate:'تقديري',custom:'قيمك'};
   const newId=Portions.newId;
-  let recipe=[];
+  let recipe=[],query='';
 
-  function row(f){
+  function row(f,scope){
     const source=Catalogue.provenance(f);
+    if(Selection.on(scope))return Selection.row(scope,f.id,html`<span class="grow"><b>${f.name}</b><small>${Numbers.whole(f.cal)} سعرة · ${Numbers.quantity(f.p)} جم بروتين</small></span><span class="badge ${source.level}">${badge[source.level]}</span>`);
     return html`<div class="item"><button type="button" class="plain grow" ${Actions.tap('foodInfo',f.id)}><b>${f.name}</b><small>${Numbers.whole(f.cal)} سعرة · ${Numbers.quantity(f.p)} جم بروتين</small></button>
       <span class="badge ${source.level}">${badge[source.level]}</span>${Ui.menu([['تعديل','editFood',[f.id]],['الوحدات','editUnits',[f.id]],['حذف','deleteFood',[f.id],true]])}</div>`;
   }
@@ -16,19 +17,23 @@
     const count=id=>state().foods.filter(f=>f.category===id).length;
     return html`<div class="tiles sections">${sections().filter(c=>c.id!==none||count(none)).map(c=>html`<button type="button" class="card tile" ${Actions.tap('open','category:'+c.id)}><b>${c.name}</b><small>${count(c.id)} صنف</small></button>`)}</div>`;
   }
-  function results(query){
+  /** A list of foods where several can be marked and deleted together. */
+  const list=(foods,scope)=>html`<section class="card list">${foods.map(f=>row(f,scope))}</section>${Selection.bar(scope,foods.map(f=>f.id),Actions.tap('deleteSelected',scope))}`;
+  function results(){
     if(!query.trim())return tiles();
-    const found=FoodLibrary.search(state().foods,query);return html`<section class="card list">${found.length?found.slice(0,60).map(row):Ui.empty('لا توجد نتائج.')}</section>`;
+    const found=FoodLibrary.search(state().foods,query).slice(0,60);if(!found.length)return Ui.empty('لا توجد نتائج.');
+    return html`${Selection.on('search')?'':Ui.button('تحديد أكثر من صنف',Actions.tap('select','search'),'quiet small')}${list(found,'search')}`;
   }
   function page(view){
     if(view.detail==='bulk')return BulkFoods.page();
     if(view.detail?.startsWith('category:')){
       const id=view.detail.slice(9),c=sections().find(c=>c.id===id);
-      if(c)return html`${DayPage.backTitle(c.name,id===none?'':Ui.menu([['تغيير الاسم','editCategory',[id]],['حذف القسم','deleteCategory',[id],true]]))}
-        <p class="muted">القيم لكل 100 جم من الجزء المأكول.</p><section class="card list">${state().foods.filter(f=>f.category===id).sort(byName).map(row)}</section>${Ui.button('+ صنف في هذا القسم',Actions.tap('editFood','',id),'wide')}`;
+      if(c)return html`${DayPage.backTitle(c.name,id===none?'':Ui.menu([['تحديد أكثر من صنف','select',['category:'+id]],['تغيير الاسم','editCategory',[id]],['حذف القسم','deleteCategory',[id],true]]))}
+        <p class="muted">القيم لكل 100 جم من الجزء المأكول.</p>${list(state().foods.filter(f=>f.category===id).sort(byName),'category:'+id)}${Selection.on('category:'+id)?'':Ui.button('+ صنف في هذا القسم',Actions.tap('editFood','',id),'wide')}`;
     }
-    return html`<div class="between titleRow"><h1>الأطعمة</h1>${Ui.menu([['صنف جديد','editFood',['']],['أكثر من صنف مرة واحدة','open',['bulk']],['وصفة من مكونات','newRecipe'],['قسم جديد','editCategory',['']]],'إضافة')}</div>
-      <input class="search" type="text" aria-label="بحث في الأطعمة" placeholder="ابحث في ${state().foods.length} صنف…" autocomplete="off" ${Actions.input('searchLibrary')}><div id="library">${tiles()}</div>`;
+    if(!Selection.on('search'))query='';
+    return html`<div class="between titleRow"><h1>الأطعمة</h1>${Ui.menu([['إضافة أو تحديث أصناف','open',['bulk']],['صنف من ملصق العبوة','editFood',['']],['وصفة من مكونات','newRecipe'],['قسم جديد','editCategory',['']]],'إضافة')}</div>
+      <input class="search" type="text" aria-label="بحث في الأطعمة" placeholder="ابحث في ${state().foods.length} صنف…" autocomplete="off" value="${query}" ${Actions.input('searchLibrary')}><div id="library">${results()}</div>`;
   }
   function info(id){
     const f=find(id),source=Catalogue.provenance(f),recipe=f.recipe||Catalogue.ingredients(f);
@@ -41,20 +46,32 @@
   /** With thenLog the new food continues straight to its portion, for a food found missing while logging. */
   function edit(id,category,name='',thenLog=false){
     const f=find(id)||{name,cal:'',p:'',category:category||none};
-    Overlay.sheet(id?'تعديل الصنف':'صنف جديد',html`<form ${Actions.submit('saveFoodEntry',id||'',thenLog)}>${Fields.text('name','الاسم',f.name,80)}<div class="grid">
+    Overlay.sheet(id?'تعديل الصنف':'صنف جديد',html`<form ${Actions.submit('saveFoodEntry',id||'',thenLog)} ${Actions.input('matchFood',id||'',thenLog)}>${Fields.text('name','الاسم',f.name,80)}<p class="tip" id="match" role="status" hidden></p><div class="grid">
       ${Fields.number('cal','السعرات',f.cal,{min:0,max:5000,step:'any',required:true})}${Fields.number('p','البروتين (جم)',f.p,{min:0,max:1000,step:'any',required:true})}</div>
       ${Fields.number('per','هذه القيم لكل كم جرام؟',100,{min:1,max:5000,step:'any',required:true,hint:'اكتب وزن الحصة أو العبوة كما في الملصق، ونحن نحسب لكل 100 جم.'})}
-      ${Fields.select('category','القسم',sections().map(c=>[c.id,c.name]),f.category)}<p class="muted">الوجبات المسجلة سابقاً لا تتغير.</p><button>${thenLog?'حفظ وتحديد الكمية':'حفظ الصنف'}</button></form>`);
+      ${Fields.select('category','القسم',sections().map(c=>[c.id,c.name]),f.category)}<p class="muted">الوجبات المسجلة سابقاً لا تتغير.</p><button>${thenLog?'حفظ وإضافة للسلة':'حفظ الصنف'}</button></form>`);
+  }
+  /** While typing a new food: tells when the name is already in the library, because saving will then update it. */
+  function matchFood(id,thenLog,input){
+    if(id||input.name!=='name')return;
+    const own=FoodLibrary.named(state().foods,input.value),el=document.querySelector('#match');el.hidden=!own;
+    if(own)el.textContent='موجود بالفعل بقيمة '+Numbers.whole(own.cal)+' سعرة و'+Numbers.quantity(own.p)+' جم بروتين. الحفظ سيحدّثه.';
   }
   function saveEntry(id,thenLog,data){
     const per=Numbers.parse(data.per),scale=(v,digits)=>Number((Numbers.parse(v)*100/per).toFixed(digits));
     const value={name:data.name.trim(),cal:per===100?Numbers.parse(data.cal):scale(data.cal,1),p:per===100?Numbers.parse(data.p):scale(data.p,2),category:data.category};
     if(!FoodLibrary.plausible(value.cal,value.p)){Overlay.notice('راجع القيم: السعرات لا تتناسب مع البروتين');return}
-    if(state().foods.some(f=>f.id!==id&&FoodLibrary.simplify(f.name)===FoodLibrary.simplify(value.name))){Overlay.notice('يوجد صنف بنفس الاسم');return}
-    const added=newId();
-    const ok=Changes.document(s=>{const f=find(id);
-      if(f){if(f.cal!==value.cal||f.p!==value.p)delete f.recipe;Object.assign(f,value)}else s.foods.push({id:added,...value,...(per===100?{}:{units:[{id:'serving',label:'حصة',grams:per,step:0.5}]})})},'تم حفظ الصنف');
+    const same=FoodLibrary.named(state().foods.filter(f=>f.id!==id),value.name);
+    if(id&&same){Overlay.notice('يوجد صنف آخر بنفس الاسم');return}
+    if(same){value.name=same.name;if(value.category===none)value.category=same.category}
+    const added=same?.id||newId(),serving=per===100?[]:[{id:'serving',label:'حصة',grams:per,step:0.5}];
+    const ok=Changes.document(s=>{const f=find(id||same?.id);
+      if(f){if(f.cal!==value.cal||f.p!==value.p)delete f.recipe;Object.assign(f,value);if(same&&serving.length)f.units=FoodImport.mergeUnits(f,serving)}else s.foods.push({id:added,...value,...(serving.length?{units:serving}:{})})},same?'تم تحديث '+value.name:'تم حفظ الصنف');
     if(ok&&thenLog)Actions.run('pickFood',[added]);
+  }
+  function removeFoods(ids,message){
+    const gone=state().foods.filter(f=>ids.includes(f.id));
+    Changes.document(s=>{s.foods=s.foods.filter(f=>!ids.includes(f.id))},message,{undo:s=>{s.foods.push(...gone)}});
   }
   function recipeSheet(query=''){
     const cooked=recipe.reduce((s,r)=>s+r.grams,0);
@@ -73,9 +90,11 @@
   }
   Router.register('foods',{render:page});
   Actions.register({foodInfo:info,editFood:(id,category)=>edit(id,category),addMissingFood:name=>edit('',none,name,true),saveFoodEntry:saveEntry,previewRecipe,
-    searchLibrary:input=>{document.querySelector('#library').innerHTML=render(results(input.value))},
+    searchLibrary(input){Selection.cancel();query=input.value;document.querySelector('#library').innerHTML=render(results())},matchFood,
+    deleteSelected(scope){const count=Selection.ids(scope).length;Overlay.confirm('حذف الأصناف','حذف '+(count===1?'صنف واحد':count+' أصناف')+' من المكتبة؟ وجباتك السابقة تبقى كما هي.','حذف',Actions.tap('deleteSelectedNow',scope))},
+    deleteSelectedNow(scope){const gone=Selection.ids(scope);Selection.cancel();removeFoods(gone,'تم حذف '+(gone.length===1?'صنف واحد':gone.length+' أصناف'))},
     deleteFood:id=>Overlay.confirm('حذف الصنف','حذف '+find(id).name+' من المكتبة؟ وجباتك السابقة تبقى كما هي.','حذف',Actions.tap('deleteFoodNow',id)),
-    deleteFoodNow:id=>Changes.document(s=>{s.foods=s.foods.filter(f=>f.id!==id)},'تم حذف الصنف'),
+    deleteFoodNow:id=>removeFoods([id],'تم حذف الصنف'),
     editCategory(id){const c=state().categories.find(c=>c.id===id);Overlay.sheet(c?'اسم القسم':'قسم جديد',html`<form ${Actions.submit('saveCategory',id)}>${Fields.text('name','الاسم',c?.name||'',50)}<button>حفظ</button></form>`)},
     saveCategory(id,data){const name=data.name.trim();if(sections().some(c=>c.id!==id&&c.name===name)){Overlay.notice('الاسم مستخدم بالفعل');return}
       Changes.document(s=>{const c=s.categories.find(c=>c.id===id);if(c)c.name=name;else s.categories.push({id:newId(),name})},'تم حفظ القسم')},

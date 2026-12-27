@@ -113,7 +113,7 @@ dialog{position:fixed;inset:auto 0 0;width:min(100%,560px);max-width:100%;margin
 dialog::backdrop{background:#122d2580}#sheetBody{padding:4px 16px 18px}
 .sheetHead{position:sticky;top:0;z-index:2;background:var(--card);display:flex;align-items:center;justify-content:space-between;padding:8px 0}
 #menu{position:fixed;z-index:20;background:#fff;border:1px solid var(--line);border-radius:14px;padding:5px;min-width:160px;box-shadow:0 6px 24px #18392d30}#menu button{display:block;width:100%;text-align:start;background:none;color:var(--ink)}
-#toast{position:fixed;z-index:30;bottom:78px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:max-content;max-width:92%;background:var(--deep);color:#fff;border-radius:16px;padding:8px 16px;font-size:var(--t2);box-shadow:0 4px 18px #1233}#toast button{min-height:36px;padding:4px 12px}
+#toast{position:fixed;z-index:30;bottom:78px;left:50%;transform:translate(-50%,var(--drag,0));touch-action:none;display:flex;align-items:center;gap:12px;width:max-content;max-width:92%;background:var(--deep);color:#fff;border-radius:16px;padding:8px 16px;font-size:var(--t2);box-shadow:0 4px 18px #1233}#toast button{min-height:36px;padding:4px 12px}
 .celebration{position:fixed;z-index:25;top:24%;left:50%;transform:translateX(-50%);display:grid;text-align:center;gap:2px;background:var(--deep);color:#fff;border:1px solid #a3d9af;border-radius:24px;padding:20px 32px;pointer-events:none;animation:pop .35s ease-out}
 .celebration span{font-size:44px}.celebration b{font-size:var(--t4)}.celebration small{color:#d9ebe0}
 @keyframes pop{from{opacity:0;transform:translateX(-50%) scale(.8)}}
@@ -125,17 +125,34 @@ textarea{width:100%;font:inherit;font-size:var(--t2);line-height:1.7;margin-top:
 /* Choosing several foods, effects before eating, protein and recovery */
 .tiles.pick{grid-template-columns:1fr 1fr;gap:6px}.tiles.pick button{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:var(--t2);text-align:start}
 .item .tick{flex:none}.picked .tick{background:var(--green);border-color:var(--green)}.sectionTitle{min-height:44px}
-#basketBar{position:sticky;bottom:0;padding-top:6px;background:var(--card)}#basketBar:empty{display:none}
 .star{color:#a8761f}.impact{border-radius:12px;padding:8px;margin-top:8px;background:#fff;text-align:center;font-size:var(--t2)}.impact .stat{padding:6px 2px}.impact .stat b{font-size:var(--t2)}
 .impact.slower,.impact.near{background:var(--amberSoft)}.impact.gain{background:var(--redSoft)}.impact.gain>b{color:var(--red)}.impact.slower>b{color:var(--amber)}
-#basketSummary .impact.inside{background:var(--soft)}.impact .stat{background:#ffffffb0}
-.basketLine{border-bottom:1px solid var(--line);padding:4px 0 8px}.basketLine .amount{flex-wrap:nowrap}.basketLine label{margin:0}.basketLine label:nth-of-type(1){width:76px;flex:none}.basketLine label:nth-of-type(2){flex:1;min-width:0}.basketLine input{text-align:center}
+.impact .stat{background:#ffffffb0}
 .even>button{flex:1}.tip.between{margin:8px 0}.plan{border-style:dashed;border-color:#8fb7a0}.plan .row{margin-top:6px}
 .proteinBar{min-height:44px;display:block}.source{padding:5px 0}small.source{padding:0}
 .recovery{background:#fdf6e6;border-color:#ecdcae;display:grid;gap:4px}.recovery.done{background:var(--soft);border-color:#cce5d4}.recovery .bar i{background:#c08a2e}.recovery .row{margin-top:4px}
 
+/* Adding food: the shelf above, the basket below */
+[data-page=add] #page{overflow:hidden;padding-bottom:0}[data-page=add] #view{height:100%}
+.shop{height:100%;display:flex;flex-direction:column}.shop>*{flex:none}#shelf{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding-bottom:8px}
+.shop .chips{padding-bottom:2px}.put{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--soft);color:var(--green)}.picked .put{background:var(--green);color:#fff}
+#cart{min-height:0;display:flex;flex-direction:column;max-height:58%;margin:0 -12px;padding:6px 14px 10px;background:var(--card);border-top:1px solid var(--line);border-radius:20px 20px 0 0;box-shadow:0 -4px 18px #193a3022}
+#basket,.cartBody,.cartScroll{display:flex;flex-direction:column;min-height:0}.cartHead{min-height:44px}.cartHead small{font-size:var(--t2)}.cartHead .more{color:var(--green);font-size:var(--t2)}
+.cartLines{overflow:auto;min-height:0;border-top:1px solid var(--line)}#cart .even{flex:none;margin-top:8px}#cart .even button{margin:0;padding-inline:8px}#basketEffect{flex:none}
+.basketLine{padding:6px 0;border-bottom:1px solid var(--line)}.basketLine:last-child{border:0}.basketLine b{font-size:var(--t2);min-width:0}.basketLine .between small{flex:none}
+.controls{display:flex;align-items:center;gap:6px;margin-top:3px}.controls label{margin:0;width:56px;flex:none}.controls label:first-child{flex:1;min-width:0}.controls .fieldError{display:none}
+.controls input,.controls select{min-height:40px;margin:0;padding:4px 8px;font-size:var(--t2)}.controls input{text-align:center;font-size:var(--t3)}.controls button.round{width:40px;height:40px;min-height:40px}.controls .remove{width:36px}
+.shop.opened #basketEffect{order:-1}
+.impact.line{padding:7px 10px;margin-top:6px;background:var(--soft)}.impact.line b{font-size:var(--t2);font-weight:normal}
+.shop.opened #shelf,.shop.opened>.search,.shop.opened>.chips{display:none}.shop.opened #cart{flex:1;max-height:none;margin-top:4px}.shop.opened #basket,.shop.opened .cartBody,.shop.opened .cartScroll{flex:1}.shop.opened .cartScroll{overflow:auto}.shop.opened .cartLines{overflow:visible;flex:none}.shop.opened .impact:not(.line){background:var(--soft)}
+.shop.opened .impact.slower,.shop.opened .impact.near{background:var(--amberSoft)}.shop.opened .impact.gain{background:var(--redSoft)}
+/* While searching, the keyboard needs the room of the basket. */
+.search:focus~#cart .cartBody{display:none}
+.remove{color:#9a6a60!important}.nowrap{flex-wrap:nowrap}.item .tick+.grow{text-align:start}
+.selectBar{position:sticky;bottom:6px;z-index:3;display:flex;align-items:center;gap:6px;background:var(--deep);color:#fff;border-radius:16px;padding:6px 12px;margin-top:8px;box-shadow:0 4px 14px #1233}.selectBar .quiet{color:#fff}
+
 /* Small window opened by the widget: only the sheet is visible. */
-.quick,.quick dialog::backdrop{background:transparent}.quick #streakBar,.quick #page,.quick #nav,.quick #rail{display:none}
+.quick,.quick dialog::backdrop{background:transparent}.quick #streakBar,.quick #page,.quick #nav,.quick #rail{display:none}.quick[data-page=add] #page{display:block;background:var(--bg)}
 @media(max-width:350px){:root{--rail:50px}#page{padding-inline:8px}.calendar{gap:1px}.card.noSwipe{padding:8px 6px}.ring{width:108px;height:108px}.streak .xp{display:none}}
 @media(max-height:480px){#rail{top:calc(50% + 4px);gap:0}#rail button{min-height:42px}#rail small{display:none}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
