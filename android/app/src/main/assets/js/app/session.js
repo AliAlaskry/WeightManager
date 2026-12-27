@@ -41,7 +41,7 @@ const Session=(()=>{
     // The widget shows the entry of the current date, so it stays right when the app is not opened.
     const known=new Map(),forecast=Array.from({length:7},(_,i)=>{
       const date=Dates.shift(today,i),s=i?Streak.evaluate(state,date,known):streak;
-      return {date,streak:s.count,shields:s.shields,calm:s.balance<0,paused:s.sick,repair:s.repair?.count||0,counted:i===0&&Journal.foodLogged(day)};
+      return {date,target:Math.round(Journal.energy(state,date).target),streak:s.count,shields:s.shields,calm:s.balance<0,paused:s.sick,repair:s.repair?.count||0,counted:i===0&&Journal.foodLogged(day)};
     });
     return {date:today,forecast,dailyDone:done,dailyTotal:goals.length,
       remaining:Math.round(e.remaining),target:Math.round(e.target),water:Numbers.parse(day?.water),
@@ -96,6 +96,19 @@ const Session=(()=>{
         return ok;
       }};
   }
-  return {load,commit,day,replace,recalculation,reloadIfChanged,configured,
+  /** Use a loss rate from a chosen day on. Earlier days keep the rate they had. */
+  function applyRate(rate,from){
+    const today=Dates.today(),original=state;
+    if(!Dates.valid(from)||from>today)return false;
+    if(from<today&&!Device.keepBackup('before-recalculation'))return false;
+    state=structuredClone(state);state.settings.rate=rate;
+    const changed=Object.keys(state.days).filter(k=>Dates.valid(k)&&k>=from&&k<=today).sort();
+    for(const k of changed){const day=state.days[k],plan=day.plan||Journal.computePlan(state,k);if(plan)day.plan=Body.withRate(plan,rate,state.settings)}
+    for(const claim of state.challengeClaims.filter(c=>c.auto&&c.date>=from))Goals.sync(state,claim.date,today);
+    for(const k of changed.filter(k=>k>=state.goalsSince))Goals.sync(state,k,today);
+    refresh();if(commit().ok)return true;
+    state=original;refresh();return false;
+  }
+  return {load,commit,day,replace,recalculation,applyRate,reloadIfChanged,configured,
     get state(){return state},get status(){return status},get problem(){return problem},get streak(){return streak}};
 })();

@@ -1,6 +1,8 @@
 // The fixed streak bar and its details sheet.
 const StreakView=(()=>{
-  const days=n=>Numbers.whole(n)+(n===1?' يوم':n===2?' يومان':n<=10?' أيام':' يوماً');
+  const days=n=>n===2?'يومان':Numbers.whole(n)+(n===1?' يوم':n>2&&n<=10?' أيام':' يوماً');
+  /** The same after a preposition: «لمدة يومين». */
+  const daysOf=n=>n===2?'يومين':days(n);
   /** 1 نقطة، 3 نقاط، 40 نقطة: only 3 to 10 take the plural. */
   const points=n=>{const v=Math.round(n),last=v%100;return Numbers.whole(v)+(last>=3&&last<=10?' نقاط':' نقطة')};
   const shields=s=>html`<span class="shields" aria-label="دروع ${s.shields} من 2">${[0,1].map(i=>html`<i class="${i<s.shields?'on':''}">${icon('shield')}</i>`)}</span>`;
@@ -34,5 +36,5 @@ const StreakView=(()=>{
       ${Ui.button('السجل والإنجازات',Actions.tap('openAwards'),'soft wide')}`);
   }
   Actions.register({streakDetails:details,openAwards:()=>Router.visit('journey','awards')});
-  return {bar,balance,days,points,mood};
+  return {bar,balance,days,daysOf,points,mood};
 })();

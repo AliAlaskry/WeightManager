@@ -17,6 +17,7 @@ public class JSONObject {
     public String optString(String k) { return optString(k, ""); }
     public String optString(String k, String d) { Object v = map.get(k); return v == null ? d : v.toString(); }
     public int optInt(String k) { return map.get(k) instanceof Double n ? n.intValue() : 0; }
+    public int optInt(String key, int fallback) { return map.containsKey(key) ? optInt(key) : fallback; }
     public double optDouble(String k, double d) { return map.get(k) instanceof Double n ? n : d; }
     public boolean optBoolean(String k) { return Boolean.TRUE.equals(map.get(k)); }
 

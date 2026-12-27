@@ -21,8 +21,30 @@ const SettingsPage=(()=>{
     const next={};for(const key of ['age','height','weight','target','rate'])if(key in data)next[key]=data[key]===''?null:Numbers.parse(data[key]);
     const first=!Session.configured(),fastest=Body.maxRate(next.weight||Journal.weightAt(state(),Dates.today()));
     if(next.rate>fastest){Overlay.notice('أقصى معدل آمن لوزنك '+fastest.toFixed(2)+' كجم');return}
-    if(!Changes.document(s=>Object.assign(s.settings,next,{sex:data.sex}),first?'أهلاً بك! سجّل أول وجبة':'تم الحفظ'))return;
+    next.sex=data.sex;
+    if(!first&&next.rate!==state().settings.rate){askRateStart(next);return}
+    if(!Changes.document(s=>Object.assign(s.settings,next),first?'أهلاً بك! سجّل أول وجبة':'تم الحفظ'))return;
     if(first)Router.go('day');else Router.leave();
+  }
+  let profile=null;
+  const firstDay=()=>Object.keys(state().days).filter(k=>Dates.valid(k)&&Journal.loggedMeals(state().days[k])).sort()[0]||Dates.today();
+  /** A new loss rate changes the target of every day it covers, so the user says where it starts. */
+  function askRateStart(next){
+    profile=next;const today=Dates.today(),reading=Journal.readings(state()).at(-1)?.date,choices=[[today,'اليوم'],[Dates.weekStart(today),'أول هذا الأسبوع'],[reading,'آخر وزن'],[firstDay(),'أول يوم سجلته']];
+    Overlay.sheet('المعدل الجديد يُحسب من أي يوم؟',html`<form ${Actions.submit('saveRate')} ${Actions.input('previewRate')}><div class="chips">${choices.filter(([k],i)=>k&&choices.findIndex(c=>c[0]===k)===i).map(([k,label])=>Ui.button(label,Actions.tap('rateStart',k),''))}</div>
+      <label>اليوم<input type="date" name="from" value="${today}" min="${firstDay()}" max="${today}" required></label><p class="preview" id="ratePreview" role="status"></p><button>حفظ</button></form>`);
+    previewRate();
+  }
+  function previewRate(){
+    const from=document.querySelector('[name=from]').value,today=Dates.today(),plan=Body.withRate(Journal.planFor(state(),today),profile.rate,{...state().settings,...profile}),days=from<today?Object.keys(state().days).filter(k=>k>=from&&k<today&&Journal.loggedMeals(state().days[k])).length:0;
+    document.querySelector('#ratePreview').textContent='هدف الأكل يصبح حوالي '+Numbers.whole(plan.calories)+' سعرة. '+(days?StreakView.days(days)+' سابقة ستُقيّم بالمعدل الجديد، وقد تتغير نقاطها وسلسلتها. نحفظ نسخة قبل التغيير.':'الأيام السابقة تبقى كما هي.');
+  }
+  function saveRate(data){
+    const from=data.from,previous={...state().settings},{rate,...others}=profile;
+    if(!Dates.valid(from)||from>Dates.today()){Overlay.notice('اختر يوماً من الأيام السابقة أو اليوم');return}
+    Session.reloadIfChanged();Object.assign(state().settings,others);
+    if(!Session.applyRate(rate,from)){state().settings=previous;Overlay.notice('تعذر الحفظ، ولم يتغير شيء');return}
+    Changes.forgetUndo();Overlay.close();Router.leave();Overlay.notice('المعدل الجديد يُحسب من '+Dates.label(from));
   }
   function modes(){
     const sick=open(state().streakPauses),trip=open(state().travelPeriods);
@@ -80,7 +102,7 @@ const SettingsPage=(()=>{
   Router.register('recovery',{render:()=>html`<div class="welcome"><h1>تعذرت قراءة بياناتك</h1><p>لم نغيّر أو نحذف أي شيء. اختر نسخة للرجوع إليها.</p></div>
     <section class="card list">${backups().length?backups():Ui.empty('لا توجد نسخ محلية.')}</section>${Ui.button('استيراد ملف نسخة',Actions.tap('importData'),'wide')}
     ${Session.problem?Ui.button('حفظ الملف الحالي كما هو',Actions.tap('exportProblem'),'quiet wide'):''}${Ui.button('إعادة المحاولة',Actions.tap('retryLoad'),'quiet wide')}`});
-  Actions.register({saveProfile,recalculate,restore,
+  Actions.register({saveProfile,saveRate,previewRate:()=>previewRate(),rateStart(k){document.querySelector('[name=from]').value=k;previewRate()},recalculate,restore,
     applyRecalculation(){const ok=pending?.apply();pending=null;Overlay.close();Router.draw();Overlay.notice(ok?'تمت إعادة الحساب':'تعذر الحفظ، ولم يتغير شيء')},
     toggleSick:()=>changeMode(s=>{if(open(s.streakPauses))closePeriod(s.streakPauses);else s.streakPauses.push({start:Dates.today(),end:null})},open(state().streakPauses)?'حمد الله على السلامة':'سلامتك، سلسلتك محفوظة'),
     setTrip:level=>changeMode(s=>{const today=Dates.today(),p=open(s.travelPeriods);

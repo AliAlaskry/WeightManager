@@ -7,6 +7,14 @@ const Portions=(()=>{
   }
   const startQuantity=unit=>['grams','ml'].includes(unit.id)?100:1;
   function stamp(k){const now=new Date();return k+'T'+now.toTimeString().slice(0,8)+'.'+String(now.getMilliseconds()).padStart(3,'0')}
+  const weigh=(unit,quantity)=>Math.round(unit.grams*quantity*100)/100;
+  /** A logged item: its weight, the unit it was measured with, and the nutrition values of that moment. */
+  function item(food,unit,quantity,k,old=null){
+    const entry={id:food.id,g:weigh(unit,quantity),at:old?.at||stamp(k),snapshot:old?.id===food.id?old.snapshot:{name:food.name,cal:food.cal,p:food.p}};
+    if(unit.id!=='grams')entry.portion={unit:unit.id,label:unit.label,quantity};
+    return entry;
+  }
+  const newId=()=>'u'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   const find=id=>Session.state.foods.find(f=>f.id===id);
   let rows=0;
   const row=u=>html`<div class="unitRow" data-id="${u.id}" data-step="${u.step||0.5}">${Fields.text('label'+(++rows),'الوحدة',u.label,40)}
@@ -26,5 +34,5 @@ const Portions=(()=>{
       if(new Set(units.map(u=>u.label)).size<units.length){Overlay.notice('لا تكرر اسم الوحدة');return}
       Changes.document(()=>{const f=find(id);if(units.length)f.units=units;else delete f.units;delete f.lastUnit},'تم حفظ الوحدات');
     }});
-  return {unitsFor,startQuantity,stamp};
+  return {unitsFor,startQuantity,stamp,weigh,item,newId};
 })();

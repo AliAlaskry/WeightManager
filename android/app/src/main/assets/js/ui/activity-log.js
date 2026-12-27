@@ -43,8 +43,9 @@ const ActivityLog=(()=>{
     if(next<0||next>15){Overlay.notice('راجع كمية الماء');return false}
     return Changes.day(date(),d=>{d.water=next},'الماء '+Numbers.quantity(next)+' لتر');
   }
+  const walk=(minutes,pace='normal')=>saveMove(-1,{type:'walk',mode:'time',pace,amount:minutes});
   Actions.register({openMove,previewMove,saveMove,addWater,openMeasure,
-    quickWalk:minutes=>saveMove(-1,{type:'walk',mode:'time',pace:'normal',amount:minutes}),
+    quickWalk:minutes=>walk(minutes),
     removeMove:i=>Changes.day(date(),d=>{d.activities.splice(i,1)},'تم حذف الحركة'),
     clearMoves:()=>Overlay.confirm('تأكيد الحذف','حذف كل حركة هذا اليوم؟ يمكنك التراجع مباشرة بعدها.','حذف',Actions.tap('clearMovesNow')),
     clearMovesNow:()=>Changes.day(date(),d=>{d.activities=[]},'تم حذف الحركة'),
@@ -53,5 +54,5 @@ const ActivityLog=(()=>{
     openWater:()=>amountSheet('الماء اليوم','saveWater','الإجمالي باللتر',day()?.water,15),saveWater:data=>Changes.day(date(),d=>{d.water=Numbers.parse(data.value)},'تم تحديث الماء'),
     openSleep:()=>amountSheet('النوم','saveSleep','ساعات النوم',day()?.sleep,24),saveSleep:data=>Changes.day(date(),d=>{d.sleep=Numbers.parse(data.value)},'تم تسجيل النوم'),
     setSleep:hours=>Changes.day(date(),d=>{d.sleep=hours},'تم تسجيل النوم')});
-  return {openMove,openMeasure,addWater};
+  return {openMove,openMeasure,addWater,walk};
 })();

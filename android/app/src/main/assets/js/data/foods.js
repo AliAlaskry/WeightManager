@@ -6,7 +6,7 @@
 const foodCategories=Object.freeze([
   ['bread','عيش ومخبوزات'],['grains','أرز ومكرونة وبطاطس'],['legumes','بقوليات'],
   ['protein','لحوم وفراخ وأسماك وبيض'],['dairy','ألبان وجبن'],['vegetables','خضار وسلطات'],
-  ['fruit','فواكه'],['mixed','أكل مطبوخ وشوربات'],['sandwiches','ساندوتشات وأكل جاهز'],
+  ['fruit','فواكه'],['mixed','أكل مطبوخ وشوربات'],['sandwiches','ساندوتشات وأكل جاهز'],['market','سوبر ماركت ومعلبات'],
   ['nuts','مكسرات وتسالي'],['sweets','حلويات'],['fats','زيوت وصوصات وإضافات'],
   ['drinks','مشروبات'],['quick','تقديرات سريعة']
 ]);
@@ -46,6 +46,17 @@ const portionSets={
   oil:[tea(4.5),table(13.5)],butter:[tea(5),table(14)],syrup:[tea(7),table(21)],sugar:[tea(4),table(12)],
   sauce:[tea(5),table(15)],cream:[table(15)],pickle:[['plate','طبق صغير',50]],
   can:[['can','علبة كانز',330],['cup','كوب',240],['ml','ملليلتر',1,10]],drink:[['cup','كوب',240],['half','نصف كوب',120],['ml','ملليلتر',1,10]],
+  croissant:piece('قطعة',57,0.5),rusk:piece('قطعة',10),ring:piece('سميطة',80,0.5),feteer:[['quarter','ربع فطيرة',200,0.5],['piece','مثلث',100,0.5]],bun:piece('قطعة متوسطة',70,0.5),
+  pastry:piece('قطعة متوسطة',90,0.5),pancake:piece('قطعة',40),waffle:piece('قطعة',75,0.5),donut:piece('قطعة',60,0.5),slice10:piece('شريحة رقيقة',10),slice30:piece('شريحة',30),
+  skillet:[['pan','طاسة ببيضتين',130,0.5]],wedge:piece('ربع العجة',75),quailEgg:piece('بيضة سمان',9),mombar:piece('صباع',60),liver:piece('قطعة',35),skewer:piece('سيخ',90,0.5),
+  pigeon:piece('حمامة دون عظم',120,0.5),stuffedPigeon:piece('حمامة محشية',275,0.5),yogurtBig:[['cup','علبة',150,0.5],['spoon','ملعقة كبيرة',20]],grated:[table(5)],powder:[table(8)],
+  olive:piece('زيتونة',4),avocado:piece('ثمرة متوسطة دون القشر',150,0.5),kiwi:piece('ثمرة',70),plum:piece('ثمرة',65),driedFruit:piece('حبة',9),paste:[table(20)],goulash:piece('قطعة متوسطة',120,0.5),
+  samosa:piece('قطعة',35),kobeba:piece('قطعة',45),stuffedPepper:piece('حبة محشية',150),crepe:piece('كريب متوسط',250,0.5),
+  sandwich80:piece('ساندوتش',80,0.5),sandwich110:piece('ساندوتش',110,0.5),sandwich130:piece('ساندوتش صغير',130,0.5),sandwich160:piece('ساندوتش',160,0.5),
+  noodles:piece('كيس',75,0.5),tunaCan:[['can','علبة',170,0.5]],anchovy:piece('قطعة',4),patty:piece('قرص',50),sausage:piece('صباع',50),frank:piece('صباع',45),nugget:piece('قطعة',18),
+  cereal:[['cup','كوب',30,0.5]],granola:[['cup','نصف كوب',50,0.5],['spoon','ملعقة كبيرة',10]],bar25:piece('قطعة',25,0.5),bar35:piece('قطعة',35,0.5),bar50:piece('قطعة',50,0.5),scoop:piece('مكيال',30,0.5),
+  ricecake:piece('قرص',9),digestive:piece('قطعة',15),chestnut:piece('حبة',8),seeds:[table(10),tea(3)],baklava:piece('قطعة صغيرة',30),qatayef:piece('قطعة',50),balah:piece('صباع',30),luqma:piece('حبة',12),
+  kahk:piece('كحكة',35),ghorayeba:piece('قطعة',20),slice100:piece('قطعة متوسطة',100,0.5),cookie:piece('قطعة',16),candy:piece('حبة',6),cone:piece('كون',95),can250:[['can','علبة',250,0.5],['ml','ملليلتر',1,10]],
   smallCup:[['cup','كوباية',200],['ml','ملليلتر',1,10]],coffee:[['cup','فنجان',70]]
 };
 const foodRows=[
@@ -180,7 +191,7 @@ const foodRows=[
   ['e39','بامية بالصلصة',0,0,'mixed',{of:[['n43',500],['e52',300],['n30',100],['f34',30]],makes:800},'','stew'],
   ['e40','كوسة بالصلصة',0,0,'mixed',{of:[['n35',500],['e52',200],['n30',100],['f34',25]],makes:750},'','stew'],
   ['e41','فاصوليا خضراء بالصلصة',0,0,'mixed',{of:[['n38',500],['e52',200],['n30',100],['f34',25]],makes:750},'','stew'],
-  ['e42','بسلة بالجزر',0,0,'mixed',{of:[['n37',400],['n39',100],['e52',200],['n30',100],['f34',25]],makes:780},'','stew'],
+  ['e42','بسلة بالجزر مطبوخة بالصلصة',0,0,'mixed',{of:[['n37',400],['n39',100],['e52',200],['n30',100],['f34',25]],makes:780},'','stew'],
   ['e43','سبانخ بالصلصة',0,0,'mixed',{of:[['n52',500],['e52',200],['n30',100],['f34',25]],makes:750},'','stew'],
   ['e44','مسقعة بدون لحمة',0,0,'mixed',{of:[['e46',400],['e52',300],['n30',100],['f34',80]],makes:780},'','stew'],
   ['e45','باذنجان مقلي',0,0,'mixed',{of:[['n53',500],['f34',80]],makes:380},'','fries'],

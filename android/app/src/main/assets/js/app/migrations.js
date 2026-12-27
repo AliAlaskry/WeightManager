@@ -1,6 +1,6 @@
 // Turns any earlier document into the current shape without touching what the user recorded.
 const Migrations=(()=>{
-  const current=4,uncategorized='uncategorized';
+  const current=5,uncategorized='uncategorized';
   const previousCategoryNames={grains:'خبز وحبوب',protein:'لحوم وبيض وأسماك',vegetables:'خضروات',dairy:'ألبان',
     sweets:'حلويات وتسالي',fats:'دهون وإضافات',mixed:'أطباق منزلية'};
   const list=(owner,key)=>{if(!Array.isArray(owner[key]))owner[key]=[];return owner[key]};
@@ -8,12 +8,15 @@ const Migrations=(()=>{
   const blankDay=()=>({meals:['الفطار','الغداء','العشاء','سناك'].map(name=>({name,items:[]})),activities:[],weight:'',waist:'',water:'',sleep:''});
   function fresh(){
     return {version:2,schema:current,settings:{},foods:Catalogue.foods(),days:{},categories:Catalogue.categories.map(([id,name])=>({id,name})),
-      challengeClaims:[],goals:Goals.started(Goals.defaults,Dates.today()),streakPauses:[],travelPeriods:[],goalsSince:Dates.today()};
+      challengeClaims:[],goals:Goals.started(Goals.defaults,Dates.today()),streakPauses:[],travelPeriods:[],goalsSince:Dates.today(),...planning()};
   }
+  /** Meals prepared ahead, and the day from which going over a target is followed up. */
+  const planning=()=>({mealPlans:[],savedMeals:[],recovery:{since:Dates.today()}});
   /** Structure check for stored and imported documents. */
   function acceptable(x){
     const record=v=>!!v&&typeof v==='object'&&!Array.isArray(v),records=v=>Array.isArray(v)&&v.every(record);
     return record(x)&&record(x.settings)&&records(x.foods)&&record(x.days)&&(!(x.schema>=3)||records(x.categories))&&(!(x.schema>=4)||records(x.goals)&&x.goals.every(g=>Dates.valid(g.start)&&(!g.quit||Dates.valid(g.quit))))&&
+      (!(x.schema>=5)||['mealPlans','savedMeals'].every(key=>records(x[key])&&x[key].every(m=>records(m.items)))&&record(x.recovery))&&
       x.foods.every(f=>typeof f.id==='string'&&typeof f.name==='string'&&Number.isFinite(f.cal)&&Number.isFinite(f.p))&&
       Object.values(x.days).every(d=>record(d)&&records(d.meals)&&d.meals.every(m=>records(m.items))&&records(d.activities));
   }
@@ -40,7 +43,7 @@ const Migrations=(()=>{
       const own=state.categories.find(c=>c.id===id);
       // A bundled section the user deleted stays deleted; only sections new to this version are added.
       if(own){if(own.name===previousCategoryNames[id])own.name=name}
-      else if(!hadCategories||['bread','nuts','sandwiches','quick'].includes(id)){state.categories.push({id,name});present.add(id)}
+      else if(!hadCategories||['bread','nuts','sandwiches','market','quick'].includes(id)){state.categories.push({id,name});present.add(id)}
     }
     const order=Catalogue.categories.map(([id])=>id),rank=c=>order.includes(c.id)?order.indexOf(c.id):order.length;
     state.categories.sort((a,b)=>rank(a)-rank(b));
@@ -54,7 +57,7 @@ const Migrations=(()=>{
     }
     const ids=new Set(state.foods.map(f=>f.id));
     for(const f of bundled.values())
-      if(!legacy.has(f.id)&&!ids.has(f.id))state.foods.push({...f,category:present.has(f.category)?f.category:uncategorized});
+      if(!legacy.has(f.id)&&!ids.has(f.id)&&!Catalogue.additions.includes(f.id))state.foods.push({...f,category:present.has(f.category)?f.category:uncategorized});
   }
   /** Credits stored on days by the first points version. */
   function convertHabitChecks(state){
@@ -108,12 +111,29 @@ const Migrations=(()=>{
       for(const c of state.challengeClaims)if(c.id==='water')delete c.auto;
     delete state.selectedChallenges;delete state.settings.waterGoal;delete state.savingsFrom;
   }
+  /** 2.12: more bundled foods, meal plans and saved meals. */
+  function toSchema5(state){
+    if(!state.categories.some(c=>c.id==='market')){
+      const [id,name]=Catalogue.categories.find(([id])=>id==='market'),after=state.categories.findIndex(c=>c.id==='sandwiches');
+      state.categories.splice(after<0?state.categories.length:after+1,0,{id,name});
+    }
+    const bundled=new Map(Catalogue.foods().map(f=>[f.id,f])),peas=bundled.get('e42'),ids=new Set(state.foods.map(f=>f.id));
+    for(const f of state.foods)if(f.id==='e42'&&f.name==='بسلة بالجزر'&&f.cal===peas.cal&&f.p===peas.p)f.name=peas.name;
+    const present=new Set(state.categories.map(c=>c.id)),names=new Set(state.foods.map(f=>FoodLibrary.simplify(f.name)));
+    // A food the user already added under the same name keeps the user's values.
+    for(const id of Catalogue.additions){
+      const f=bundled.get(id);
+      if(!ids.has(id)&&!names.has(FoodLibrary.simplify(f.name)))state.foods.push({...f,category:present.has(f.category)?f.category:uncategorized});
+    }
+    Object.assign(state,{...planning(),...state});
+  }
   function upgrade(input){
     const state=structuredClone(input),from=state.schema||0;
     for(const key of ['challengeClaims','streakPauses','travelPeriods'])list(state,key);
     if(from<4)list(state,'selectedChallenges');
     if(from<3)toSchema3(state);
     if(from<4)toSchema4(state);
+    if(from<5)toSchema5(state);
     state.schema=Math.max(from,current);
     return state;
   }

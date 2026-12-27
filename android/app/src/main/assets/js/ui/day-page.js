@@ -21,13 +21,14 @@ const DayPage=(()=>{
       html`<button type="button" class="${i===level?'active':''}" ${Actions.tap('setTravel',i)}>${['جالس','مشي خفيف','مشي كثير'][i]}</button>`)}</div>`;
   }
   function summary(k){
-    const e=Journal.energy(state(),k),today=k===Dates.today(),next=today?Coach.next(state(),k,Session.streak):null;
+    const e=Journal.energy(state(),k),today=k===Dates.today(),step=today?Coach.next(state(),k,Session.streak):null;
+    const recovery=today?RecoveryView.card():'',next=step?.over&&recovery?null:step;
     return html`<section class="card energy"><div class="energyTop">${ring(e)}<div class="facts">
         <p><small>أكلت</small><b>${Numbers.whole(e.eaten)}</b></p><p><small>هدفك اليوم</small><b>${Numbers.whole(e.target)}</b></p>
         <p><small>حرق الحركة</small><b>${Numbers.whole(e.exercise)}</b></p></div></div>
-        <div class="between"><small>البروتين</small><small>${Numbers.whole(e.protein)} من ${Numbers.whole(e.proteinTarget)} جم</small></div>${Ui.bar(e.protein/e.proteinTarget)}
+        ${ProteinView.bar(e,k)}
         ${travel(k)}${today?SavingsView.todayLine():''}${Ui.button('تفاصيل الحساب',Actions.tap('energyDetails',k),'quiet small')}</section>
-      ${next?html`<section class="card coach"><div class="grow"><b>${next.title}</b><small>${next.text}</small></div>${Ui.button(next.action,Actions.tap('route',next.route),'small')}</section>`:''}
+      ${recovery}${next?html`<section class="card coach"><div class="grow"><b>${next.title}</b><small>${next.text}</small></div>${Ui.button(next.action,Actions.tap('route',next.route),'small')}</section>`:''}
       ${goals(k,today)}`;
   }
   function goals(k,today){
@@ -40,29 +41,30 @@ const DayPage=(()=>{
     Overlay.sheet('كيف حسبنا يومك',html`<h3>المتبقي لك</h3>${line('هدف الأكل ليوم شغل عادي',w(e.baseTarget))}${line('+ حرق الحركة',w(e.exercise))}
       ${line('− ما أكلته',w(e.eaten))}${line(e.remaining<0?'= فوق الهدف':'= متبقٍ لك',w(Math.abs(e.remaining)),true)}
       <h3>أثر اليوم على الوزن</h3>${line('حرق الجسم والشغل',w(e.base))}${line('+ حرق الحركة',w(e.exercise))}${line('− ما أكلته',w(e.eaten))}
-      ${line(e.net<=0?'= وفّرت':'= زيادة',w(Math.abs(e.net)),true)}
+      ${line(e.net<=0?'= وفّرت':'= زيادة',w(Math.abs(e.net)),true)}${line('على الميزان',SavingsView.effect(-e.net/Body.kcalPerKg))}
       ${e.travel?html`<small>حرق الحركة يشمل تقدير السفر ${w(e.travel)}، والمشي المسجل لا يُحسب فوقه.</small>`:''}
       <small>الحرق تقدير لنهاية اليوم. هدف الأكل أقل من الحرق ليتحقق النزول الذي اخترته.</small>
       <h3>ترتيب التسجيل</h3>${events.length?events.map(v=>html`<div class="item"><small>${v.at?v.at.slice(11,16):'—'}</small><span class="grow">${v.label}</span><b dir="ltr">${v.kind==='food'?'+':'−'}${w(v.cal)}</b></div>`):Ui.empty('لا يوجد تسجيل بعد.')}`);
   }
   function food(k){
     const day=dayOf(k),total=Journal.eaten(day),any=day.meals.some(m=>m.items.length);
-    return html`<div class="between titleRow"><h1>الوجبات</h1><div class="row"><b>${Numbers.whole(total.calories)} سعرة</b>
+    return html`<div class="between titleRow"><h1>الوجبات</h1><div class="row"><span class="totals"><b>${Numbers.whole(total.calories)} سعرة</b><small>${Numbers.whole(total.protein)} جم بروتين</small></span>
         ${Ui.menu([['إضافة وجبة','newMeal'],any&&['حذف كل الأكل','clearFood',[],true]],'إجراءات الوجبات')}</div></div>
       ${day.meals.map((m,j)=>{
         const t=Journal.mealTotals(m);
         return html`<section class="card meal"><button type="button" class="plain grow" ${m.items.length?Actions.tap('open','meal:'+j):Actions.tap('addFood',j)}>
-          <span class="between"><b>${m.name}</b>${m.items.length?html`<b>${Numbers.whole(t.calories)}</b>`:''}</span>
+          <span class="between"><b>${m.name}</b>${m.items.length?html`<span><small class="inline">${Numbers.whole(t.protein)} جم بروتين ·</small> <b>${Numbers.whole(t.calories)}</b></span>`:''}</span>
           <small class="clip">${m.items.length?m.items.map(i=>i.snapshot?.name).join('، '):'لم تسجل بعد'}</small></button>
-          ${Ui.iconButton('plus','إضافة إلى '+m.name,Actions.tap('addFood',j),'soft')}</section>`})}`;
+          ${Ui.iconButton('plus','إضافة إلى '+m.name,Actions.tap('addFood',j),'soft')}</section>`})}
+      ${k===Dates.today()?Basket.plans():''}${Ui.button('خطّط لوجبة أو أضف أكثر من صنف',Actions.tap('addMany'),'soft wide')}`;
   }
   function meal(k,j){
     const m=dayOf(k).meals[j];if(!m)return food(k);
     const t=Journal.mealTotals(m);
-    return html`${backTitle(m.name,Ui.menu([['تغيير الاسم','renameMeal',[j]],['حذف الوجبة','deleteMeal',[j],true]]))}
+    return html`${backTitle(m.name,Ui.menu([m.items.length&&['أضفها إلى وجباتي','keepMeal',[j]],['تغيير الاسم','renameMeal',[j]],['حذف الوجبة','deleteMeal',[j],true]]))}
       <p class="muted">${Numbers.whole(t.calories)} سعرة · ${Numbers.whole(t.protein)} جم بروتين</p>
       <section class="card list">${m.items.length?m.items.map((i,x)=>html`<div class="item"><button type="button" class="plain grow" ${Actions.tap('editItem',j,x)}><b>${i.snapshot?.name}</b>
-        <small>${i.portion?Numbers.quantity(i.portion.quantity)+' '+i.portion.label+' · ':''}${Numbers.quantity(i.g)} جم</small></button>
+        <small>${i.portion?Numbers.quantity(i.portion.quantity)+' '+i.portion.label+' · ':''}${Numbers.quantity(i.g)} جم · ${Numbers.decimal(i.g*i.snapshot.p/100)} جم بروتين</small></button>
         <b>${Numbers.whole(i.g*i.snapshot.cal/100)}</b>${Ui.menu([['تعديل','editItem',[j,x]],['حذف','removeItem',[j,x],true]])}</div>`):Ui.empty('لا يوجد أكل في هذه الوجبة.')}</section>
       ${Ui.button('+ إضافة أكل',Actions.tap('addFood',j),'wide')}`;
   }
@@ -90,7 +92,7 @@ const DayPage=(()=>{
   function measure(k,field,label,noun,unit,name){
     const now=Numbers.parse(dayOf(k)[field]),last=Journal.readings(state(),field).filter(r=>r.date<=k).at(-1);
     const value=now||last?.weight||Numbers.parse(state().settings[field]),ago=last?Dates.between(last.date,k):0;
-    const when=now?'مسجل '+Dates.label(k):last?'آخر مرة '+(ago===1?'قبل يوم':'قبل '+StreakView.days(ago)):value?'قيمة البداية':'لم تسجله بعد';
+    const when=now?'مسجل '+Dates.label(k):last?'آخر مرة '+(ago===1?'قبل يوم':'قبل '+StreakView.daysOf(ago)):value?'قيمة البداية':'لم تسجله بعد';
     const day=k===Dates.today()?'اليوم':'هذا اليوم';
     return html`<section class="card measure">${icon(name)}<div class="grow"><b>${label}${value?html` · ${Numbers.decimal(value)} ${unit}`:''}</b><small>${when}</small></div>
       ${Ui.button(now?'تعديل':'سجّل '+noun+' '+day,Actions.tap('openMeasure',field),'small '+(now?'soft':''))}</section>`;

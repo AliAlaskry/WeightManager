@@ -36,6 +36,8 @@ final class WidgetSummary {
         JSONObject day = entryFor(saved.optJSONArray("forecast"), today);
         // Documents last saved by 2.10 have no forecast.
         if (day == null) day = saved;
+        // Yesterday's movement raised yesterday's target only.
+        if (!result.current) result.target = day.optInt("target", result.target);
         result.streak = day.optInt("streak");
         result.shields = day.optInt("shields");
         result.repair = day.optInt("repair");

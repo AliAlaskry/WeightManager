@@ -1,6 +1,6 @@
 // Read-only access to the bundled food data: values, provenance and default portions.
 const Catalogue=(()=>{
-  const rows=new Map(foodRows.map(([id,name,cal,p,category,source,note,units])=>
+  const rows=new Map([...foodRows,...extraFoodRows].map(([id,name,cal,p,category,source,note,units])=>
     [id,{id,name,cal,p,category,source,note,units}]));
   const round=(value,digits)=>Math.round(value*10**digits)/10**digits;
 
@@ -32,14 +32,20 @@ const Catalogue=(()=>{
     const {source,note}=row;
     if(source.of)return {level:'calculated',label:'محسوب من المكونات: '+
       source.of.map(([id,grams])=>rows.get(id).name+' '+grams+' جم').join('، ')};
-    if(source==='est')return {level:'estimate',label:'تقدير قابل للتعديل'};
+    if(source==='est'||source.est)return {level:'estimate',label:source.est||'تقدير قابل للتعديل'};
+    if(source.ref)return {level:'reference',label:source.ref+' · '+note};
     return {level:'reference',label:(source==='nni'?'جدول المعهد القومي للتغذية المصري':
       'USDA SR Legacy'+(typeof source==='number'?' '+source:''))+' · '+note};
+  }
+  /** Ingredients of a bundled dish in grams, and its cooked weight. Null for foods with plain values. */
+  function ingredients(food){
+    const row=unchanged(food);
+    return row?.source.of?{parts:row.source.of.map(([id,grams])=>[rows.get(id).name,grams]),makes:row.source.makes}:null;
   }
   function defaultUnits(food){
     const row=rows.get(food.id);
     if(!row||row.name!==food.name||!row.units)return [];
     return portionSets[row.units].map(([id,label,grams,step=0.5])=>({id,label,grams,step}));
   }
-  return {categories:foodCategories,foods,fromRecipe,provenance,defaultUnits,has:id=>rows.has(id)};
+  return {categories:foodCategories,foods,fromRecipe,provenance,ingredients,defaultUnits,additions:extraFoodRows.map(([id])=>id),has:id=>rows.has(id)};
 })();

@@ -54,5 +54,5 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "WeightManager-$version.apk" --clobber
           else
-            gh release create "$tag" "WeightManager-$version.apk" --target "$GITHUB_SHA" --title "WeightManager $version" --notes "Goals you add and can surrender or take back, live savings shown as weight, clearer points, and a redesigned widget with one-tap water and walking. Existing records, points and custom values are preserved."
+            gh release create "$tag" "WeightManager-$version.apk" --target "$GITHUB_SHA" --title "WeightManager $version" --notes "The widget starts each new day by itself. Plan or log several foods at once and see the effect on weight and protein first, add many foods from text or JSON, about 250 more home and supermarket foods, protein sources, and a way back card after going over the target. Existing records, points and custom values are preserved."
           fi

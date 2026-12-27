@@ -24,6 +24,13 @@ test('widget resources: every reference exists, and night has every colour',()=>
   for(const [kind,list] of Object.entries(known)){for(const name of found(every,new RegExp('"?@'+kind+'/([\\w.]+)','g')))assert.ok(list.includes(name),kind+'/'+name);for(const name of found(all,new RegExp('R\\.'+kind+'\\.(\\w+)','g')))assert.ok(list.includes(name)||name==='',kind+'.'+name)}
   assert.deepEqual(names('values-night','color'),known.color);
 });
+test('widget: every redraw sets the next midnight, and date events redraw it',()=>{
+  const widget=source('WeightWidget'),clock=source('WidgetClock'),manifest=read(main,'AndroidManifest.xml').match(/WeightWidget"[\s\S]*?<\/receiver>/)[0];
+  assert.match(widget,/length == 0\) return;\s*WidgetClock\.schedule\(context\)/);assert.match(widget,/DATE_EVENTS\.contains\(intent\.getAction\(\)\)\) refresh\(context\)/);assert.match(widget,/onDisabled[^}]*WidgetClock\.cancel/);
+  assert.match(clock,/setAndAllowWhileIdle/);assert.match(clock,/WeightWidget\.class\)\.setAction\(NEW_DAY\)/);assert.match(widget,/WidgetClock\.NEW_DAY/);
+  for(const action of ['BOOT_COMPLETED','MY_PACKAGE_REPLACED','TIME_SET','TIMEZONE_CHANGED'])assert.ok(manifest.includes('android.intent.action.'+action),action);
+  assert.doesNotMatch(read(main,'AndroidManifest.xml'),/EXACT_ALARM/);
+});
 test('one-tap kinds are the ones the page can apply',()=>{const kinds=found(source('WidgetActionReceiver'),/(?:WATER|WALK) = "(\w+)"/g),page=read(assets,'js/app/widget-entries.js');for(const kind of [...source('WidgetActionReceiver').matchAll(/(WATER|WALK|UNDO) = "(\w+)"/g)].filter(m=>m[1]!=='UNDO').map(m=>m[2]))assert.match(page,new RegExp('\\b'+kind+'\\(day'));
   assert.match(source('WidgetSummary'),/CUP = 0\.25/);assert.match(page,/cup=0\.25/);assert.match(source('WidgetSummary'),/WALK_MINUTES = 10/);assert.match(page,/walkMinutes=10/)});
 test('manifest: local only, quick window separate from the app',()=>{
@@ -72,6 +79,8 @@ test('widget and reminder decisions of the shipped Java code',{skip:home&&jar?fa
     const three=doc([1900,1900,1900]),open=doc([1900,1900,null]);
     add('counted today',three,today,{streak:3,shields:1,remaining:200,due:false,status:/اتحسب/});
     add('next morning',three,'2026-12-27',{streak:3,remaining:2100,due:true,status:/لتكبر/,title:/🔥 سلسلتك 3/});
+    const walked=doc([1900],"Session.day(Dates.today()).activities.push({type:'walk',mode:'time',amount:60,pace:'fast',weight:105});Session.day(Dates.today()).water=2");
+    add('a new day starts clean without opening the app',walked,'2026-12-27',{remaining:2100,water:0,minutes:0,goals:'0/3',status:/لتكبر/});
     add('a shield covers a missed day',three,'2026-12-28',{streak:3,shields:0,due:true});
     add('chain can be repaired',three,'2026-12-29',{streak:0,repair:3,due:true,status:/لترجع سلسلة 3/,title:/سلسلة 3/});
     add('not opened for a month',three,'2027-01-26',{streak:0,due:true,status:/ابدأ/});
@@ -91,5 +100,9 @@ test('widget and reminder decisions of the shipped Java code',{skip:home&&jar?fa
       const got={available:available==='true',streak:+streak,shields:+shields,repair:+repair,remaining:+remaining,water:+water,minutes:+minutes,goals,water_done,walk_done,due:due==='true',status,left,title};
       for(const [key,value] of Object.entries(expected))value instanceof RegExp?assert.match(got[key],value,name):assert.equal(got[key],value,name+': '+key);
     });
+    const at=times=>execFileSync(bin('java'),['-cp',dir+path.delimiter+jar,'com.weightmanager.app.WidgetProbe','next-day',...times],{encoding:'utf8'}).trim().split(/\r?\n/);
+    // Egypt moves the clock at midnight in spring: 24 April 2026 starts at 01:00.
+    assert.deepEqual(at(['2026-12-26T23:59:59+02:00[Africa/Cairo]','2026-12-27T00:00:05+02:00[Africa/Cairo]','2026-04-23T20:00:00+02:00[Africa/Cairo]','2026-12-31T08:00:00Z']),
+      ['2026-12-27T00:00:05+02:00[Africa/Cairo]','2026-12-28T00:00:05+02:00[Africa/Cairo]','2026-04-24T01:00:05+03:00[Africa/Cairo]','2027-01-01T00:00:05Z']);
   }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });

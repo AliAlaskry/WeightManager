@@ -1,6 +1,6 @@
 // Local suggestions: one practical next step, and one pattern worth attention.
 const Coach=(()=>{
-  const step=(title,text,action,route)=>({title,text,action,route});
+  const step=(title,text,action,route,over=false)=>({title,text,action,route,over});
   function returning(state,k){
     const logged=key=>Journal.loggedMeals(state.days[key])>0;
     return Object.keys(state.days).some(key=>key<k&&logged(key))&&![1,2].some(i=>logged(Dates.shift(k,-i)))&&!logged(k);
@@ -12,7 +12,7 @@ const Coach=(()=>{
     const meals=Journal.loggedMeals(state.days[k]);
     if(!meals)return step('ابدأ يومك','سجّل أول وجبة لتعرف المتبقي لك.','سجّل وجبة','food');
     const e=Journal.energy(state,k);
-    if(e.remaining<-e.target*Streak.rules.tolerance)return step('يوم واحد لا يغيّر رحلتك','مشي 10 دقائق خطوة لطيفة، أو كمّل عادي بكرة.','سجّل مشياً','move');
+    if(e.remaining<-e.target*Streak.rules.tolerance)return step('يوم واحد لا يغيّر رحلتك','مشي 10 دقائق خطوة لطيفة، أو كمّل عادي بكرة.','سجّل مشياً','move',true);
     if(!Journal.foodLogged(state.days[k]))return step('وجبة كمان واليوم يتحسب','متبقٍ لك '+Numbers.whole(Math.max(0,e.remaining))+' سعرة.','سجّل وجبة','food');
     if(!e.minutes)return step('أنت ماشي كويس','5 دقائق حركة تكمّل يومك.','سجّل مشياً','move');
     return step('يوم جميل','متبقٍ لك '+Numbers.whole(Math.max(0,e.remaining))+' سعرة.','سجّل وجبة','food');

@@ -18,7 +18,7 @@ const SavingsView=(()=>{
   }
   function period(r){
     const scale=Journal.weightAt(state(),Dates.today()),days=r.counted;
-    return html`<b class="big">${effect(r.kg)}</b><span>${calories(r.calories)} في ${days===1?'يوم واحد':StreakView.days(days)}</span>
+    return html`<b class="big">${effect(r.kg)}</b><span>${calories(r.calories)} في ${days===1?'يوم واحد':StreakView.daysOf(days)}</span>
       ${r.range==='weight'?html`<div class="stats">${Ui.stat('آخر وزن',Numbers.decimal(r.startWeight)+' كجم')}${Ui.stat('المتوقع الآن',Numbers.decimal(r.expectedWeight)+' كجم')}</div>`:
         r.range==='start'?html`<div class="stats">${Ui.stat('بدأت بـ',Numbers.decimal(r.startWeight)+' كجم')}${Ui.stat('الميزان الآن',Numbers.decimal(scale)+' كجم')}</div>`:''}
       ${r.range==='week'?'':kilo(r)}${r.missing?html`<small>${StreakView.days(r.missing)} بلا تسجيل كافٍ، ولم تُحسب.</small>`:''}`;
@@ -27,7 +27,7 @@ const SavingsView=(()=>{
     const range=chosen(),r=Savings.report(state(),range);
     return html`<section class="card saved"><div class="between"><b>وفّرت كام؟</b>${Ui.button('كيف حسبناها؟',Actions.tap('savingsDetails'),'quiet small')}</div>
       <div class="segmented" role="group" aria-label="المدة">${Savings.ranges.map(id=>html`<button type="button" class="${id===range?'active':''}" ${Actions.tap('savingsRange',id)}>${labels[id]}</button>`)}</div>
-      <div class="result">${r.counted?range==='today'?today(r):period(r):html`<b>${range==='today'?'لم تسجل أكلاً اليوم بعد':'لا توجد أيام مسجلة في هذه المدة'}</b><small>سجّل وجبة ليبدأ الحساب.</small>${Ui.button('سجّل وجبة',Actions.tap('route','food'),'small')}`}</div></section>`;
+      <div class="result">${r.counted?range==='today'?today(r):period(r):html`<b>${range==='today'?'لم تسجل أكلاً اليوم بعد':'لا توجد أيام مسجلة في هذه المدة'}</b><small>سجّل وجبة ليبدأ الحساب.</small>${Ui.button('سجّل وجبة',Actions.tap('route','food'),'small')}`}</div>${Ui.button('لو تجاوزت هدفي، أزيد كم؟',Actions.tap('whatIf'),'quiet wide')}</section>`;
   }
   /** One line for the daily page. */
   function todayLine(){

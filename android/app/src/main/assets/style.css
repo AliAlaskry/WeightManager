@@ -119,6 +119,21 @@ dialog::backdrop{background:#122d2580}#sheetBody{padding:4px 16px 18px}
 @keyframes pop{from{opacity:0;transform:translateX(-50%) scale(.8)}}
 .unitRow,.ingredient{display:grid;grid-template-columns:1fr 104px 44px;gap:8px;align-items:center}.ingredient{grid-template-columns:1fr 84px auto;align-items:end}.ingredient button{margin:0 0 8px!important;width:auto!important;padding:8px 12px}
 
+.totals{white-space:nowrap;text-align:end}.totals b,.totals small{display:block}
+textarea{width:100%;font:inherit;font-size:var(--t2);line-height:1.7;margin-top:3px;padding:10px 12px;border:1px solid #b9cbbf;border-radius:12px;background:#fff;color:var(--ink);resize:vertical}
+
+/* Choosing several foods, effects before eating, protein and recovery */
+.tiles.pick{grid-template-columns:1fr 1fr;gap:6px}.tiles.pick button{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:var(--t2);text-align:start}
+.item .tick{flex:none}.picked .tick{background:var(--green);border-color:var(--green)}.sectionTitle{min-height:44px}
+#basketBar{position:sticky;bottom:0;padding-top:6px;background:var(--card)}#basketBar:empty{display:none}
+.star{color:#a8761f}.impact{border-radius:12px;padding:8px;margin-top:8px;background:#fff;text-align:center;font-size:var(--t2)}.impact .stat{padding:6px 2px}.impact .stat b{font-size:var(--t2)}
+.impact.slower,.impact.near{background:var(--amberSoft)}.impact.gain{background:var(--redSoft)}.impact.gain>b{color:var(--red)}.impact.slower>b{color:var(--amber)}
+#basketSummary .impact.inside{background:var(--soft)}.impact .stat{background:#ffffffb0}
+.basketLine{border-bottom:1px solid var(--line);padding:4px 0 8px}.basketLine .amount{flex-wrap:nowrap}.basketLine label{margin:0}.basketLine label:nth-of-type(1){width:76px;flex:none}.basketLine label:nth-of-type(2){flex:1;min-width:0}.basketLine input{text-align:center}
+.even>button{flex:1}.tip.between{margin:8px 0}.plan{border-style:dashed;border-color:#8fb7a0}.plan .row{margin-top:6px}
+.proteinBar{min-height:44px;display:block}.source{padding:5px 0}small.source{padding:0}
+.recovery{background:#fdf6e6;border-color:#ecdcae;display:grid;gap:4px}.recovery.done{background:var(--soft);border-color:#cce5d4}.recovery .bar i{background:#c08a2e}.recovery .row{margin-top:4px}
+
 /* Small window opened by the widget: only the sheet is visible. */
 .quick,.quick dialog::backdrop{background:transparent}.quick #streakBar,.quick #page,.quick #nav,.quick #rail{display:none}
 @media(max-width:350px){:root{--rail:50px}#page{padding-inline:8px}.calendar{gap:1px}.card.noSwipe{padding:8px 6px}.ring{width:108px;height:108px}.streak .xp{display:none}}

@@ -46,7 +46,7 @@ const Overlay=(()=>{
   }
   function keepFieldVisible(){
     const el=document.activeElement;
-    if(el?.matches?.('input,select'))el.scrollIntoView({block:'nearest'});
+    if(el?.matches?.('input,select,textarea'))el.scrollIntoView({block:'nearest'});
   }
   function listen(){
     $('#sheet').addEventListener('close',closed);
@@ -62,8 +62,8 @@ const Overlay=(()=>{
     });
     const resize=()=>{document.documentElement.style.setProperty('--visible',Math.min(innerHeight,visualViewport?.height||innerHeight)+'px');setTimeout(keepFieldVisible,80)};
     addEventListener('resize',resize);window.visualViewport?.addEventListener('resize',resize);resize();
-    document.addEventListener('focusin',()=>document.body.classList.toggle('editing',!!document.activeElement?.matches('input[type=text],select')));
-    document.addEventListener('focusout',()=>setTimeout(()=>{if(!document.activeElement?.matches('input,select'))document.body.classList.remove('editing')},80));
+    document.addEventListener('focusin',()=>document.body.classList.toggle('editing',!!document.activeElement?.matches('input[type=text],select,textarea')));
+    document.addEventListener('focusout',()=>setTimeout(()=>{if(!document.activeElement?.matches('input,select,textarea'))document.body.classList.remove('editing')},80));
   }
   Actions.register({closeSheet:()=>close(),openMenu});
   return {sheet,close,isOpen,confirm,notice,celebrate,listen,set onClose(fn){onClose=fn}};
